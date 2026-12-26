@@ -201,24 +201,26 @@ export class Ecu {
 	/** Over the canvas: the numbers (open with the dial), the dial, the scale button, the attribution */
 	#note() {
 		// plates with no light through them: names of the map lie under them
-		const plate = ";width:fit-content;border-radius:4px;background:rgb(28,30,34)", box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
+		const plate = ";width:fit-content;border-radius:4px;background:rgb(" + GROUND + ")", box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
 		if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
 		box.className = "ecu-note";
-		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:11px/1.5 system-ui,sans-serif;color:rgb(234,237,234);pointer-events:none";
+		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:10px/1.5 system-ui,sans-serif;color:rgb(176,184,177);pointer-events:none";
 		this.gauge = box.appendChild(document.createElement("div"));
 		this.gauge.style.cssText = "padding:4px 8px;white-space:pre-line;font-variant-numeric:tabular-nums" + plate;
 		this.gauge.hidden = true;
 		const row = box.appendChild(document.createElement("div"));
-		row.style.cssText = "display:flex;gap:6px;margin:4px 0";
+		// the size of MapLibre's NavigationControl: 29 px, one plate, a thin line between the buttons. The colours stay under those of the map
+		row.style.cssText = "display:flex;margin:6px 0;box-shadow:0 0 0 1px rgba(255,255,255,.12)" + plate;
 		const button = (onclick) => {
 			const b = row.appendChild(document.createElement("button"));
 			b.type = "button"; b.onclick = onclick;
-			b.style.cssText = "pointer-events:auto;cursor:pointer;height:36px;padding:0 8px;border:0;color:inherit;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums" + plate;
+			b.style.cssText = "pointer-events:auto;cursor:pointer;height:29px;min-width:29px;padding:0;border:0;border-radius:4px;background:none;color:inherit;font:12px system-ui,sans-serif;font-variant-numeric:tabular-nums";
 			return b;
 		};
 		this.dial = dial(button((e) => { e.currentTarget.ariaExpanded = !(this.gauge.hidden = !this.gauge.hidden); this.#draw(); }));
 		this.button = button(() => this.go({ scale: roundScale(this.at.scale) }));
 		this.button.title = "Go to the nearest round scale";
+		this.button.style.cssText += "padding:0 8px;border-left:1px solid rgba(255,255,255,.12);border-radius:0 4px 4px 0";
 		// some bundles write their attribution as HTML: show its text only
 		const credit = box.appendChild(document.createElement("div"));
 		credit.style.cssText = "padding:0 8px" + plate;

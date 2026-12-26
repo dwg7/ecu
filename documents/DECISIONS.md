@@ -86,6 +86,9 @@ Newest last. Each one says what and why.
     the hand, or where the device asks for less motion. It runs inside the draw loop: no timer, and nothing at the end.
 33. **`"settle"` waits for the hand and the glide.** Before, it fired at every frame of a pan (30 times in a drag of 30 steps), and the demo wrote
     the address each time. Safari refuses too many of those writes. `settledMs` counts from the release.
+34. **The dial and the scale have the size of MapLibre's `NavigationControl`** (hfu, 2026-12-26: close to it, and quiet): 29 px high, one plate with
+    round corners and a thin rim, a thin line between the two. **The map is the star, never the controls**: the plate has the colour of the
+    ground, and its text is dimmer than the names on the map. White, as in MapLibre, would be the brightest thing on the screen.
 
 ## Known limits
 
