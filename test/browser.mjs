@@ -1,0 +1,114 @@
+// Checks docs/ in a real Chromium. For development; `npm test` does not run it.
+// Usage: node test/browser.mjs [folder for screenshots]   (needs Playwright)
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pair } from "./cut.js";
+import { serve } from "../tools/serve.js";
+
+const { chromium, devices } = createRequire(import.meta.url)("playwright");
+const out = process.argv[2] ?? "/tmp/ecu-shots";
+mkdirSync(out, { recursive: true });
+// a copy of docs/ with two more files: a wide map, and a town to lay over it
+const site = mkdtempSync(join(tmpdir(), "ecu-site-"));
+cpSync(new URL("../docs", import.meta.url), site, { recursive: true });
+const two = pair(readFileSync(join(site, "data/sapporo.equat")));
+for (const name of ["wide", "town"]) writeFileSync(join(site, "data", name + ".equat"), two[name]);
+const page0 = readFileSync(join(site, "index.html"), "utf8");
+writeFileSync(join(site, "two.html"), page0.replace('["data/sapporo.equat"]', '["data/wide.equat", "data/town.equat"]'));
+const server = await serve(site), base = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const settled = (page) => page.waitForFunction(() => window.map && map.stats.settledMs !== null, null, { timeout: 20000 });
+/** Wheel, then wait for the view to change and settle */
+async function wheel(page, dy) {
+	const old = await page.evaluate(() => map.view.scale);
+	await page.mouse.wheel(0, dy);
+	await page.waitForFunction((v) => map.view.scale !== v, old); await settled(page);
+	return (await state(page)).scale;
+}
+const state = (page) => page.evaluate(() => ({ ...map.view, ...map.stats }));
+
+for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }]]) {
+	const context = await browser.newContext(options), page = await context.newPage(), noise = [];
+	// "GPU stall due to ReadPixels" is about taking screenshots, not about the page
+	page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/GPU stall due to ReadPixels/.test(m.text())) noise.push(m.text()); });
+	page.on("pageerror", (e) => noise.push(e.stack));
+	const { width, height } = page.viewportSize(), x = width / 2, y = height / 2;
+
+	for (const scale of [40000, 25000, 10000, 4000, 1000]) {
+		await page.goto(`${base}?${scale}#S${scale}/43.0687/141.3508`); await settled(page);
+		const s = await state(page);
+		assert.equal(s.scale, scale);
+		console.log(name, `1:${scale}`, `${s.cells} cells, ${s.requests} requests, ${s.bytes} bytes, ${s.settledMs} ms`);
+		await page.screenshot({ path: `${out}/${name}-${scale}.png` });
+	}
+
+	await page.goto(`${base}#S10000/43.0687/141.3508`); await page.reload(); await settled(page);
+	const a = await state(page);
+	if (name === "phone") {
+		const cdp = await context.newCDPSession(page), touch = (type, ...p) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });
+		await touch("touchStart", [x, y]);
+		for (let i = 1; i <= 10; i++) await touch("touchMove", [x + 10 * i, y]);
+		await touch("touchEnd"); await settled(page);
+		const b = await state(page), metres = (a.center[0] - b.center[0]) * 111320 * Math.cos(43.0687 * Math.PI / 180);
+		assert.ok(Math.abs(metres - 280) < 3, `100 px at 1:10,000 is 280 m, got ${metres}`);
+		await touch("touchStart", [x - 40, y], [x + 40, y]);
+		for (let i = 1; i <= 10; i++) await touch("touchMove", [x - 40 - 4 * i, y], [x + 40 + 4 * i, y]);
+		await touch("touchEnd"); await settled(page);
+		const c = await state(page);
+		assert.ok(Math.abs(c.scale - 5000) < 30, `a pinch to twice the size gives 1:5,000, got ${c.scale}`);
+	} else {
+		await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 100, y, { steps: 10 }); await page.mouse.up(); await settled(page);
+		const b = await state(page), metres = (b.center[0] - a.center[0]) * 111320 * Math.cos(43.0687 * Math.PI / 180);
+		assert.ok(Math.abs(metres - 280) < 3, `100 px at 1:10,000 is 280 m, got ${metres}`);
+		await page.mouse.move(300, 200);
+		assert.ok(await wheel(page, -400) < 9000);
+		assert.ok(await wheel(page, 100000) < 44500, "the coarsest scale is kept");
+		assert.ok(await wheel(page, -100000) > 173, "the finest scale is kept");
+	}
+	assert.match(page.url(), /#S\d+\/\d+\.\d+\/\d+\.\d+$/);
+
+	await page.evaluate(() => map.go({ scale: 10000, center: [141.3508, 43.0687] })); await settled(page);
+	await page.setViewportSize({ width: height, height: width }); await page.waitForTimeout(100); await settled(page);
+	assert.equal((await state(page)).scale, 10000);
+
+	await page.evaluate(() => { const x = map.globe.gl.getExtension("WEBGL_lose_context"); x.loseContext(); setTimeout(() => x.restoreContext(), 100); });
+	await page.waitForTimeout(300); await settled(page);
+	await page.screenshot({ path: `${out}/${name}-restored.png` });
+
+	assert.match(await page.locator(".ecu-note").textContent(), /1:10,000 · \d+ cells · \d+ requests · .*国土地理院/);
+	// two files
+	for (const [scale, on] of [[10000, "both"], [2000, "town"], [30000, "wide"]]) {
+		await page.goto(`${base}two.html?${scale}#S${scale}/${two.center[1].toFixed(5)}/${two.center[0].toFixed(5)}`); await settled(page);
+		const s = await state(page), [wide, town] = s.files;
+		console.log(name, `two files 1:${scale}`, JSON.stringify({ cells: s.cells, requests: s.requests, bytes: s.bytes, files: s.files }));
+		await page.screenshot({ path: `${out}/${name}-two-${scale}.png` });
+		assert.deepEqual([wide.name, town.name, s.requests, s.bytes], ["wide.equat", "town.equat", wide.requests + town.requests, wide.bytes + town.bytes]);
+		const text = await page.locator(".ecu-note").innerText();
+		assert.match(text, /town\.equat · \d+ cells[^]*wide\.equat · \d+ cells[^]*Wide map \(test\)[^]*国土地理院/);
+		if (on === "both") assert.ok(wide.cells > 0 && town.cells > 0 && wide.requests > 1);
+		if (on === "town") assert.deepEqual([wide.cells, wide.requests], [0, 1], "nothing is read under the town, only the file's head");
+		if (on === "wide") assert.deepEqual([town.cells, town.requests], [0, 1]);
+	}
+	await page.goto(`${base}#S10000/43.0687/141.3508`); await settled(page);
+
+	// close, then open another map on the same canvas
+	const reopened = await page.evaluate(async () => {
+		const cv = map.canvas, { Ecu } = await import("./ecu/ecu.js"), { yozora } = await import("./bvmap.js");
+		map.close();
+		window.map = await Ecu.open(cv, ["data/town.equat"], { scale: 5000, center: map.view.center, yozora });
+		await new Promise((ok) => map.on("settle", ok));
+		return { error: map.globe.gl.getError(), lost: map.globe.gl.isContextLost(), town: map.stats.files[0].cells };
+	});
+	assert.ok(!reopened.lost && !reopened.error && reopened.town > 0, JSON.stringify(reopened));
+	await page.screenshot({ path: `${out}/${name}-reopened.png` });
+
+	await page.evaluate(() => map.close());
+	assert.equal(await page.locator(".ecu-note").count(), 0);
+	assert.deepEqual(noise, []);
+	await context.close();
+}
+await browser.close(); server.close(); rmSync(site, { recursive: true });
+console.log("ok, screenshots in " + out);

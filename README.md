@@ -1,1 +1,84 @@
 # ecu
+
+ecu draws [`.equat`](https://github.com/hfu/equat) files on a WebGL2 globe, one over the other. EqualTiles cells go
+straight onto the ellipsoid. Nothing is moved to Web Mercator.
+
+It aims to be light like a built-in part, and to work the same way everywhere: at one scale, a cell covers the
+same area of ground in Sapporo and in Tallinn.
+
+![Sapporo Station at 1:10,000](documents/img/desktop-10000.jpg)
+
+## Use
+
+Copy `src/` to your site. It is plain ES modules: no build, no packages.
+
+```html
+<canvas id="map" style="width: 100%; height: 400px"></canvas>
+<script type="module">
+import { Ecu } from "./ecu/ecu.js";
+const map = await Ecu.open(document.getElementById("map"), ["world.equat", "town.equat"], { scale: 25000, center: [141.3508, 43.0687] });
+</script>
+```
+
+Give as many files as you like: the first is at the bottom, the last on top. Where the ground, water and green areas of a
+file leave no gap, ecu does not read the files under it. If one file cannot be drawn, `open` fails and says which and why.
+
+| | |
+|---|---|
+| `map.view` | `{ scale, center }`. The scale is 1:n at the middle of the screen, with one CSS px = 0.28 mm |
+| `map.go({ scale, center })` | Move. Leave one out to keep it |
+| `map.stats` | `{ cells, requests, bytes, settledMs, files }`. `settledMs` is `null` until the picture is complete. `files` has `{ name, cells, requests, bytes }` for each file, bottom first |
+| `map.on("settle", fn)` | The picture is complete. `fn` gets the stats |
+| `map.on("error", fn)` | A tile could not be read. ecu tries again at the next move |
+| `map.close()` | Stop and free the memory |
+
+The same numbers and the attribution of every open file are always on the map.
+
+The layers of every file must follow the [yozora schema](https://github.com/dwg7/mix/blob/main/schema/yozora.md). For other
+data, pass `yozora(layer, properties, type)`: it returns yozora properties, or `null` to leave the feature out.
+[docs/bvmap.js](docs/bvmap.js) is an example.
+
+The server must support HTTP Range requests (GitHub Pages does).
+
+## What it is not
+
+ecu does few things, on purpose.
+
+- Input: `.equat` files, vector, MLT, authalic latitude, WGS84 or GRS80. Not the form with 12 PMTiles files, not MVT,
+  images or elevation, not geodetic bundles. It refuses those and says why.
+- View: straight down, north up. No tilt, no rotation, no zoom levels, no Mercator.
+- Style: one, with ground, water, green, roads, rails, buildings and boundaries, in the colours of nightsky. No MapLibre
+  styles, no choice.
+- No labels yet.
+
+## Try and test
+
+```sh
+npm run serve           # http://localhost:8123/
+npm test                # Node only
+npm run docs            # copy src/ to docs/ecu/
+node test/browser.mjs   # needs Playwright
+```
+
+Known limits are in [documents/DECISIONS.md](documents/DECISIONS.md), measurements in
+[documents/measurements.md](documents/measurements.md).
+
+## Thanks
+
+ecu is an independent renderer for EqualTiles. The core of its drawing comes from the EqualTiles reference viewer
+([kenjiyoshidahome2026-bit/equaltiles](https://github.com/kenjiyoshidahome2026-bit/equaltiles), Kenji Yoshida, MIT).
+EqualTiles itself is described in its [SPEC](https://github.com/kenjiyoshidahome2026-bit/equaltiles/blob/main/SPEC.md).
+The MLT decoder is [@maplibre/mlt](https://github.com/maplibre/maplibre-tile-spec). The file format and reader come from
+[hfu/equat](https://github.com/hfu/equat), the schema and colours from [dwg7/mix](https://github.com/dwg7/mix).
+
+## License
+
+What we wrote is [CC0-1.0](LICENSE). These parts keep their own license:
+
+| Files | License |
+|---|---|
+| `src/hpx.js`, `src/view.js`, `src/globe.js`, `src/cell.js`, `src/ecu.js` | MIT, © 2026 Kenji Yoshida ([text](LICENSES/equaltiles-MIT.txt)) |
+| `src/vendor/mlt.js` | MIT or Apache-2.0, with an ISC part ([text](LICENSES/LICENSE-mlt.txt)) |
+| `docs/data/` | See [ATTRIBUTION.md](docs/data/ATTRIBUTION.md) |
+
+`docs/ecu/` is a copy of `src/`, with the same licenses.

@@ -1,0 +1,11 @@
+{
+  "name": "ecu-globe",
+  "private": true,
+  "type": "module",
+  "description": "Draws one .equat file on a WebGL2 globe",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "docs": "node tools/docs.js",
+    "serve": "node tools/serve.js docs 8123"
+  }
+}
