@@ -8,6 +8,7 @@
 import { Equat } from "./equat.js";
 import { Globe } from "./globe.js";
 import { covers, decode, paint } from "./cell.js";
+import { dial } from "./dial.js";
 import { GROUND, SKY } from "./nightsky.js";
 import { camera, orderFor, outline, pick, roundScale, scaleRange, select, toScreen } from "./view.js";
 
@@ -112,7 +113,7 @@ export class Ecu {
 			this.#settled = Math.round(performance.now() - this.#start);
 			this.#emit("settle", this.stats);
 		}
-		this.#gauge();
+		this.#gauge(cells.filter((c) => !this.#cells.get(c.key)?.done).length);
 	}
 
 	/** Read what a cell needs, from the top file down. Under a tile that covers the whole cell nothing is read. */
@@ -183,30 +184,37 @@ export class Ecu {
 		this.#paints.set(c.key, Object.assign(old ?? {}, { cell: c, tex, scale, dpr, from: all, used: this.#count }));
 	}
 
-	/** Scale button, gauges and attribution, over the canvas */
+	/** Over the canvas: the numbers (open with the dial), the dial, the scale button, the attribution */
 	#note() {
 		const box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
 		if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
 		box.className = "ecu-note";
 		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:11px/1.5 system-ui,sans-serif;color:rgb(234,237,234);text-shadow:0 0 2px rgb(38,48,39),0 0 4px rgb(38,48,39);pointer-events:none";
+		this.gauge = box.appendChild(document.createElement("div"));
+		this.gauge.style.cssText = "white-space:pre-line;font-variant-numeric:tabular-nums";
+		this.gauge.hidden = true;
 		const row = box.appendChild(document.createElement("div"));
-		row.style.cssText = "white-space:pre-line;font-variant-numeric:tabular-nums";
-		this.button = row.appendChild(document.createElement("button"));
-		this.button.type = "button"; this.button.title = "Go to the nearest round scale";
-		this.button.style.cssText = "pointer-events:auto;cursor:pointer;padding:5px 8px;border:1px solid;border-radius:4px;background:rgba(38,48,39,.7);color:inherit;font:inherit;font-size:13px";
-		this.button.onclick = () => this.go({ scale: roundScale(this.at.scale) });
-		this.gauge = row.appendChild(document.createElement("span"));
+		row.style.cssText = "display:flex;gap:6px;margin:4px 0";
+		const button = (onclick) => {
+			const b = row.appendChild(document.createElement("button"));
+			b.type = "button"; b.onclick = onclick;
+			b.style.cssText = "pointer-events:auto;cursor:pointer;height:36px;padding:0 8px;border:0;border-radius:4px;background:rgba(28,30,34,.85);color:inherit;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums";
+			return b;
+		};
+		this.dial = dial(button((e) => { e.currentTarget.ariaExpanded = !(this.gauge.hidden = !this.gauge.hidden); this.#draw(); }));
+		this.button = button(() => this.go({ scale: roundScale(this.at.scale) }));
+		this.button.title = "Go to the nearest round scale";
 		// some bundles write their attribution as HTML: show its text only
 		for (const a of new Set(this.files.map((f) => f.attribution))) box.appendChild(document.createElement("div")).textContent = new DOMParser().parseFromString(a, "text/html").body.textContent;
 		this.canvas.after(box);
 	}
-	#gauge() {
-		const { settledMs, files, ...sum } = this.stats, kB = (n) => Math.round(n / 1000).toLocaleString("en");
-		const row = (name, s, end = "") => `${name} · ${s.cells} cells · ${s.requests} requests · ${kB(s.bytes)} kB${end}`;
-		const rows = [row("", sum, settledMs === null ? " · …" : ` · ${settledMs} ms`)];
-		if (files.length > 1) rows.push(...files.map((f) => row(f.name, f)).reverse());
+	#gauge(waiting) {
+		this.dial(waiting, this.#failed);
 		this.button.textContent = "1:" + Math.round(this.at.scale).toLocaleString("en");
-		this.gauge.textContent = rows.join("\n");
+		if (this.gauge.hidden) return;
+		const { settledMs, files, ...sum } = this.stats;
+		const row = (s) => `${s.cells} cells · ${s.requests} requests · ${Math.round(s.bytes / 1000).toLocaleString("en")} kB`;
+		this.gauge.textContent = [`${row(sum)} · ${settledMs ?? "…"} ms`, ...(files.length > 1 ? files.map((f) => `${f.name} · ${row(f)}`).reverse() : [])].join("\n");
 	}
 
 	/** Move the ground under px (x0, y0) to px (x1, y1), and multiply the scale by f */

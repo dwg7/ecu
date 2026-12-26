@@ -43,6 +43,17 @@ Newest last. Each one says what and why.
     [maplibre-gl-scale-denominator-control](https://github.com/hfu/maplibre-gl-scale-denominator-control): a click goes to the nearest
     round scale, as far as the files allow. No option and no new API. The address stays with the page (10), so two maps
     on one page do not fight over it. Left out: zoom links and `dpi`. ecu has no zoom, and one px is 0.28 mm.
+20. **A tachometer in place of the line of numbers** (hfu, 2026-12-26: the text at the bottom left was cluttered). The dial, its scale
+    and its words follow [maplibre-gl-tile-tachometer-control](https://github.com/hfu/maplibre-gl-tile-tachometer-control); the needle has
+    inertia as in [dwg7/tobe](https://github.com/dwg7/tobe), which uses the same control.
+    It counts cells, waiting ones included, not requests. A phone has no tooltip, so a click on the dial opens the numbers,
+    in total and for each file (14). The attribution never hides. Left out: themes and options.
+21. **Library or site?** (hfu, 2026-12-26) What every ecu map needs, inside its own box, is the library: drawing, input, the dial, the scale
+    button, the numbers, the attribution. What touches the rest of the page is the site: its address (10), other maps on it, layout,
+    the choice of files, tables for other schemas (8). The line is the API: a site uses `view`, `go`, `stats`, `on` and nothing inside.
+    It costs nothing: no plugin system, no extra request but `dial.js` itself.
+    Test: the map page of dwg7/mix (c522b81). The scale button takes the place of its `ScaleControl`; it needs no code for the controls.
+    That page keeps its place in `?place=`, not in a hash, so a hash inside ecu would only be in its way.
 
 ## Known limits
 

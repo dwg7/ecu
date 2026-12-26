@@ -71,7 +71,7 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	assert.match(page.url(), /#S\d+\/\d+\.\d+\/\d+\.\d+$/);
 
 	// the scale button
-	const button = page.locator(".ecu-note button");
+	const button = page.locator(".ecu-note button >> nth=1");
 	await page.evaluate(() => map.go({ scale: 23456, center: [141.3508, 43.0687] })); await settled(page);
 	assert.equal(await button.textContent(), "1:23,456");
 	await page.screenshot({ path: `${out}/${name}-button.png` });
@@ -87,7 +87,32 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	await page.waitForTimeout(300); await settled(page);
 	await page.screenshot({ path: `${out}/${name}-restored.png` });
 
-	assert.match(await page.locator(".ecu-note").textContent(), /1:10,000 · \d+ cells · \d+ requests · .*国土地理院/);
+	// the numbers open and close with the dial; the attribution always shows
+	const note = page.locator(".ecu-note"), dial = page.locator(".ecu-note button >> nth=0");
+	assert.match(await note.innerText(), /^\s*1:10,000\s+国土地理院/);
+	await dial.click(); await note.getByText("requests").waitFor();
+	assert.match(await note.innerText(), /\d+ cells · \d+ requests · [\d,]+ kB · \d+ ms\s+1:10,000\s+国土地理院/);
+	await page.screenshot({ path: `${out}/${name}-open.png` });
+	await dial.click();
+	assert.doesNotMatch(await note.innerText(), /requests/);
+
+	// the needle: up while tiles are held back, a warning when they fail, at rest when a new move brings them
+	const needle = () => dial.locator("[stroke-linecap]").evaluate((e) => e.style.transform), quiet = noise.length;
+	let fail; const held = new Promise((ok) => (fail = ok));
+	await page.route("**/*.equat", async (r) => { await held; await r.abort(); });
+	await page.evaluate(() => map.go({ scale: 3000, center: [141.345, 43.066] }));
+	await page.waitForTimeout(1000);
+	assert.match(await dial.getAttribute("title"), /^[1-9]\d* cells loading/);
+	assert.notEqual(await needle(), "rotate(0deg)");
+	await page.screenshot({ path: `${out}/${name}-loading.png` });
+	fail(); await settled(page);
+	assert.match(await dial.getAttribute("title"), /^Nothing loading.* failed$/);
+	await page.screenshot({ path: `${out}/${name}-failed.png` });
+	await page.unroute("**/*.equat");
+	noise.length = quiet;   // the failures above are ours
+	await page.evaluate(() => map.go({})); await settled(page);
+	assert.match(await dial.getAttribute("title"), /^Nothing loading[^·]*$/);
+	await page.waitForFunction(() => document.querySelector(".ecu-note [stroke-linecap]").style.transform === "rotate(0deg)");   // it swings back slowly
 	// two files
 	for (const [scale, on] of [[10000, "both"], [2000, "town"], [30000, "wide"]]) {
 		await page.goto(`${base}two.html?${scale}#S${scale}/${two.center[1].toFixed(5)}/${two.center[0].toFixed(5)}`); await settled(page);
@@ -95,7 +120,8 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 		console.log(name, `two files 1:${scale}`, JSON.stringify({ cells: s.cells, requests: s.requests, bytes: s.bytes, files: s.files }));
 		await page.screenshot({ path: `${out}/${name}-two-${scale}.png` });
 		assert.deepEqual([wide.name, town.name, s.requests, s.bytes], ["wide.equat", "town.equat", wide.requests + town.requests, wide.bytes + town.bytes]);
-		const text = await page.locator(".ecu-note").innerText();
+		await dial.click(); await note.getByText("requests").waitFor();
+		const text = await note.innerText();
 		assert.match(text, /town\.equat · \d+ cells[^]*wide\.equat · \d+ cells[^]*Wide map \(test\)[^]*国土地理院/);
 		if (on === "both") assert.ok(wide.cells > 0 && town.cells > 0 && wide.requests > 1);
 		if (on === "town") assert.deepEqual([wide.cells, wide.requests], [0, 1], "nothing is read under the town, only the file's head");
