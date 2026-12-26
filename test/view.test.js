@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CELL, PX, camera, orderFor, outline, pick, scaleRange, select, toScreen } from "../src/view.js";
+import { SIDE0, ecef, lonLatToFace } from "../src/hpx.js";
+
+const near = (a, b, d) => assert.ok(Math.abs(a - b) < d, `${a} is not ${b}`);
+
+test("the middle of the view has the asked scale, at any window height and latitude", () => {
+	for (const h of [300, 844, 2000]) for (const lat of [0, 43, 80]) {
+		const cam = camera({ scale: 25000, lon: 10, lat }, 800, h), r = Math.PI / 180;
+		const a = pick(cam, 390, h / 2), b = pick(cam, 410, h / 2), A = ecef(a[0] * r, a[1] * r), B = ecef(b[0] * r, b[1] * r);
+		near(Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]) / 20, 25000 * PX, 0.001);
+	}
+});
+
+test("pick and toScreen are inverse", () => {
+	for (const scale of [200, 1e4, 1e7]) {
+		const cam = camera({ scale, lon: 141.35, lat: 43.07 }, 1280, 800), [lon, lat] = pick(cam, 700, 300), r = Math.PI / 180;
+		const [x, y] = toScreen(cam, ecef(lon * r, lat * r));
+		near(x, 700, 0.01); near(y, 300, 0.01);
+	}
+});
+
+test("a cell is half to one CELL wide, at every scale", () => {
+	for (let s = 100; s < 9e7; s *= 1.1) {
+		const px = SIDE0 / 2 ** orderFor(s) / (s * PX);
+		assert.ok(px >= CELL / 2 - 1e-6 && px < CELL + 1e-6, `${s}: ${px}`);
+	}
+	const [fine, coarse] = scaleRange(11, 14);
+	assert.equal(orderFor(coarse), 11);
+	assert.equal(orderFor(fine), 18);
+});
+
+test("the cells cover the screen, also over the edges and corners of faces", () => {
+	for (const [lon, lat] of [[141.35, 43.07], [0, 41.8103], [90, 60], [45, 0.001], [180, 41.81], [12, 89.9], [-30, -75], [0, 0]]) for (const scale of [5000, 3e5]) {
+		const cam = camera({ scale, lon, lat }, 1280, 800), order = orderFor(scale), keys = new Set(select(cam, order).map((c) => c.key));
+		for (let x = 1; x < 1280; x += 60) for (let y = 1; y < 800; y += 57) {
+			const f = lonLatToFace(...pick(cam, x, y)), n = 2 ** order;
+			assert.ok(keys.has(`${order}/${f.face}/${Math.floor(f.x * n)}/${Math.floor(f.y * n)}`), `${lon} ${lat} 1:${scale} at ${x},${y}`);
+		}
+	}
+});
+
+test("cells on the screen are marked, the margin is not", () => {
+	const cam = camera({ scale: 10000, lon: 141.35, lat: 43.07 }, 1280, 800), cells = select(cam, orderFor(10000), 64), on = cells.filter((c) => c.on);
+	assert.deepEqual(new Set(on.map((c) => c.key)), new Set(select(cam, orderFor(10000)).map((c) => c.key)));
+	assert.ok(on.length < cells.length);
+	assert.equal(outline(on[0]).length, 9);
+});

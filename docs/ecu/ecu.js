@@ -1,0 +1,225 @@
+// ecu: draws one .equat file on a WebGL2 globe.
+// Loading, input and the draw loop follow EqualTiles site/viewer/globe.js and main.js (commit 0d4c923).
+// Copyright (c) 2026 Kenji Yoshida. MIT License, see LICENSES/equaltiles-MIT.txt
+//
+//   const map = await Ecu.open(canvas, "town.equat", { scale: 25000, center: [141.35, 43.07] });
+//   map.view, map.go({ scale, center }), map.stats, map.on("settle", fn), map.close()
+
+import { Equat } from "./equat.js";
+import { Globe } from "./globe.js";
+import { decode, paint } from "./cell.js";
+import { GROUND, SKY } from "./nightsky.js";
+import { camera, orderFor, outline, pick, scaleRange, select, toScreen } from "./view.js";
+
+const LOADS = 8;       // requests at one time
+const MARGIN = 64;     // load cells this many px outside the screen: their buildings may reach into it
+const REST = 120;      // ms without input before cells are painted again at a new scale
+const BUDGET = 12;     // ms of painting per frame
+
+export class Ecu {
+	/** options: scale, center: [lon, lat], yozora(layer, props, type) for data that is not in the yozora schema */
+	static async open(canvas, url, options = {}) {
+		return new Ecu(canvas, await Equat.open(url), options);
+	}
+
+	#cells = new Map();     // cell key -> { tile, done, used }: the finest tile the bundle has for the cell
+	#tiles = new Map();     // tile key -> Promise of a decoded tile
+	#paints = new Map();    // cell key -> { cell, tex, scale, dpr, from: Set of tiles, used }
+	#shown = [];            // the last complete picture, kept under the new one while that loads
+	#frame = 0; #timer = 0; #loading = 0; #count = 0; #visible = 0;
+	#start = 0; #moved = -Infinity; #settled = null; #failed = 0;
+	#on = {}; #off = new AbortController();
+
+	constructor(canvas, file, { scale = 25000, center = file.center, yozora } = {}) {
+		this.canvas = canvas; this.file = file; this.yozora = yozora;
+		this.range = scaleRange(file.minOrder, file.maxOrder);
+		this.globe = new Globe(canvas);
+		this.brush = document.createElement("canvas");
+		this.pen = this.brush.getContext("2d", { alpha: false });
+		this.#note();
+		this.#input();
+		this.go({ scale, center });
+	}
+
+	get view() { return { scale: this.at.scale, center: [this.at.lon, this.at.lat] }; }
+	/** cells on the screen, requests and bytes since open, ms from the last move to the complete picture (null until then) */
+	get stats() { return { cells: this.#visible, requests: this.file.requests, bytes: this.file.bytes, settledMs: this.#settled }; }
+	go({ scale = this.at?.scale, center = [this.at.lon, this.at.lat] }) {
+		const [lon, lat] = center.map(Number);
+		if (![+scale, lon, lat].every(Number.isFinite) || !(scale > 0)) throw new Error("ecu: scale and center must be numbers.");
+		this.at = { scale: this.#clamp(+scale), lon: wrap(lon), lat: Math.max(-89.9, Math.min(89.9, lat)) };
+		this.#touch();
+	}
+	/** events: "settle" (stats), "error" (Error) */
+	on(name, fn) { (this.#on[name] ??= []).push(fn); return this; }
+	close() {
+		this.#off.abort(); this.sizes.disconnect(); this.note.remove();
+		cancelAnimationFrame(this.#frame); clearTimeout(this.#timer);
+		this.globe.gl.getExtension("WEBGL_lose_context")?.loseContext();
+	}
+
+	#emit(name, v) { for (const fn of this.#on[name] ?? []) fn(v); }
+	#clamp(s) { return Math.max(this.range[0], Math.min(this.range[1], s)); }
+	#touch() { this.#start = performance.now(); this.#settled = null; this.#draw(); }
+	#draw() { if (!this.#off.signal.aborted) this.#frame ||= requestAnimationFrame(() => { this.#frame = 0; this.#render(); }); }
+
+	#render() {
+		const cv = this.canvas, w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), gl = this.globe.gl;
+		if (!w || !h || gl.isContextLost()) return;
+		if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+		const now = performance.now(), { scale } = this.at, cam = camera(this.at, w, h), cells = select(cam, orderFor(scale), MARGIN), on = cells.filter((c) => c.on);
+		this.#count++; this.#visible = on.length;
+
+		for (const c of cells) {
+			const s = this.#cells.get(c.key);
+			if (s) s.used = this.#count;
+			else if (this.#loading < LOADS) this.#load(c);
+		}
+		let waiting = false, resting = false;
+		const near = new Map(cells.map((c) => [c.key, c]));
+		for (const c of on) {
+			const p = this.#paints.get(c.key);
+			if (p) p.used = this.#count;
+			const from = this.#from(c, near);
+			if (!from) { waiting = true; continue; }
+			const old = p && (p.scale !== scale || p.dpr !== dpr), fresh = p && [...from].every((t) => p.from.has(t));
+			if (fresh && !old) continue;
+			if (fresh && now - this.#moved < REST) { resting = true; continue; }
+			if (performance.now() - now > BUDGET) { waiting = true; this.#draw(); continue; }
+			this.#paint(c, from, cam, scale, dpr, p);
+		}
+
+		const done = on.every((c) => this.#paints.has(c.key)), list = cells.map((c) => [c, null]);
+		if (!done) for (const p of this.#shown) { p.used = this.#count; if (p.tex) list.push([p.cell, p.tex]); }
+		const now_ = on.map((c) => this.#paints.get(c.key)).filter(Boolean);
+		for (const p of now_) if (p.tex || !done) list.push([p.cell, p.tex]);
+		this.globe.draw(cam, list, GROUND, SKY);
+		if (done) this.#shown = now_;
+
+		trim(this.#cells, 400, this.#count);
+		trim(this.#paints, on.length + 40, this.#count, (p) => this.globe.drop(p.tex));
+		if (resting) { clearTimeout(this.#timer); this.#timer = setTimeout(() => this.#draw(), REST); }
+		if (!waiting && !resting && !this.#loading && this.#settled === null) {
+			this.#settled = Math.round(performance.now() - this.#start);
+			this.#emit("settle", this.stats);
+		}
+		this.#gauge();
+	}
+
+	/** Find and read the finest tile that covers a cell */
+	#load(c) {
+		const s = { tile: null, done: false, used: this.#count };
+		this.#cells.set(c.key, s);
+		this.#loading++;
+		(async () => {
+			for (let k = Math.min(c.order, this.file.maxOrder); k >= this.file.minOrder; k--) {
+				const n = 2 ** (c.order - k), ix = Math.floor(c.ix / n), iy = Math.floor(c.iy / n), key = `${k}/${c.face}/${ix}/${iy}`;
+				let t = this.#tiles.get(key);
+				if (!t) {
+					const e = await this.file.find(k, c.face, ix, iy);
+					if (!e) continue;
+					// another cell may have asked for the same tile while we looked it up
+					t = this.#tiles.get(key);
+					if (!t) {
+						t = this.file.read(e).then((b) => ({ order: k, ix, iy, features: decode(b, this.yozora) }));
+						t.catch(() => this.#tiles.delete(key));
+						this.#tiles.set(key, t);
+						if (this.#tiles.size > 200) this.#tiles.delete(this.#tiles.keys().next().value);
+					}
+				}
+				s.tile = await t;
+				return;
+			}
+		})().catch((e) => {
+			// show the ground now, and try again at the next move
+			s.failed = true; this.#failed++;
+			if (this.#on.error) this.#emit("error", e); else console.error(e);
+		}).finally(() => { s.done = true; this.#loading--; this.#draw(); });
+	}
+
+	/** The tiles to paint a cell from: its own, and those of the neighbours on this face that are loaded too. null: not all here yet. */
+	#from(c, near) {
+		const own = this.#cells.get(c.key), out = new Set();
+		if (!own?.done) return null;
+		if (own.tile) out.add(own.tile);
+		for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+			const key = `${c.order}/${c.face}/${c.ix + dx}/${c.iy + dy}`;
+			if (!near.has(key)) continue;
+			const s = this.#cells.get(key);
+			if (!s?.done) return null;
+			// a tile of another order would cover this cell a second time
+			if (own.tile && s.tile?.order === own.tile.order) out.add(s.tile);
+		}
+		return out;
+	}
+
+	#paint(c, from, cam, scale, dpr, old) {
+		let tex = old?.tex ?? null;
+		if (from.size) {
+			// the cell's x and y edges on the screen
+			const s = outline(c).map((P) => toScreen(cam, P)), x = [s[3][0] - s[7][0], s[3][1] - s[7][1]], y = [s[5][0] - s[1][0], s[5][1] - s[1][1]];
+			const N = Math.max(16, Math.min(2048, Math.ceil(Math.max(Math.hypot(...x), Math.hypot(...y)) * dpr)));
+			const det = (x[0] * y[1] - x[1] * y[0]) / N;
+			this.brush.width = this.brush.height = N;
+			paint(this.pen, N, c, [...from], [y[1] / det, -x[1] / det, -y[0] / det, x[0] / det], scale, `rgb(${GROUND})`);
+			tex = this.globe.upload(this.brush, tex ?? undefined);
+		}
+		this.#paints.set(c.key, { cell: c, tex, scale, dpr, from, used: this.#count });
+	}
+
+	/** Attribution and gauges, over the canvas */
+	#note() {
+		const box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
+		if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
+		box.className = "ecu-note";
+		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:11px/1.5 system-ui,sans-serif;color:rgb(234,237,234);text-shadow:0 0 2px rgb(38,48,39),0 0 4px rgb(38,48,39);pointer-events:none";
+		this.gauge = box.appendChild(document.createElement("div"));
+		this.gauge.style.fontVariantNumeric = "tabular-nums";
+		// some bundles write their attribution as HTML: show its text only
+		box.appendChild(document.createElement("div")).textContent = new DOMParser().parseFromString(this.file.attribution, "text/html").body.textContent;
+		this.canvas.after(box);
+	}
+	#gauge() {
+		const { cells, requests, bytes, settledMs } = this.stats;
+		this.gauge.textContent = `1:${Math.round(this.at.scale).toLocaleString("en")} · ${cells} cells · ${requests} requests · ${(bytes / 1000).toLocaleString("en", { maximumFractionDigits: 0 })} kB · ${settledMs === null ? "…" : settledMs + " ms"}`;
+	}
+
+	/** Move the ground under px (x0, y0) to px (x1, y1), and multiply the scale by f */
+	#drag(x0, y0, x1, y1, f = 1) {
+		const { clientWidth: w, clientHeight: h } = this.canvas, a = pick(camera(this.at, w, h), x0, y0), scale = this.#clamp(this.at.scale * f);
+		const b = pick(camera({ ...this.at, scale }, w, h), x1, y1);
+		this.#moved = performance.now();
+		if (this.#failed) { this.#failed = 0; for (const [k, s] of this.#cells) if (s.failed) this.#cells.delete(k); }
+		this.go({ scale, center: a && b ? [this.at.lon + wrap(a[0] - b[0]), this.at.lat + a[1] - b[1]] : undefined });
+	}
+	#input() {
+		const cv = this.canvas, down = new Map(), signal = this.#off.signal;
+		const listen = (name, fn) => cv.addEventListener(name, fn, { signal, passive: false });
+		cv.style.touchAction = "none";
+		listen("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); down.set(e.pointerId, [e.offsetX, e.offsetY]); });
+		listen("pointermove", (e) => {
+			const p = down.get(e.pointerId), q = [e.offsetX, e.offsetY];
+			if (!p) return;
+			down.set(e.pointerId, q);
+			if (down.size === 1) this.#drag(...p, ...q);
+			else if (down.size === 2) {
+				const o = [...down].find(([id]) => id !== e.pointerId)[1], mid = (r) => [(r[0] + o[0]) / 2, (r[1] + o[1]) / 2], far = (r) => Math.max(1, Math.hypot(r[0] - o[0], r[1] - o[1]));
+				this.#drag(...mid(p), ...mid(q), far(p) / far(q));
+			}
+		});
+		for (const name of ["pointerup", "pointercancel"]) listen(name, (e) => down.delete(e.pointerId));
+		listen("wheel", (e) => { e.preventDefault(); this.#drag(e.offsetX, e.offsetY, e.offsetX, e.offsetY, Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.002))); });
+		listen("dblclick", (e) => this.#drag(e.offsetX, e.offsetY, e.offsetX, e.offsetY, 0.5));
+		listen("webglcontextlost", (e) => e.preventDefault());
+		listen("webglcontextrestored", () => { this.globe = new Globe(cv); this.#paints.clear(); this.#shown = []; this.#touch(); });
+		this.sizes = new ResizeObserver(() => this.#touch());
+		this.sizes.observe(cv);
+	}
+}
+
+const wrap = (lon) => (lon >= -180 && lon < 180 ? lon : ((lon + 540) % 360 + 360) % 360 - 180);
+/** Forget the oldest entries that this frame did not use */
+function trim(map, max, frame, drop) {
+	if (map.size <= max) return;
+	for (const [k, v] of [...map].filter(([, v]) => v.used < frame).sort((a, b) => a[1].used - b[1].used).slice(0, map.size - max)) { drop?.(v); map.delete(k); }
+}
