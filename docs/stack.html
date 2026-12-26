@@ -2,42 +2,37 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ecu: a town over a country</title>
+<title>ecu: towns over the world</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="page.css">
 <body>
-<section><canvas id="map" role="img" aria-label="Map of Japan with Sapporo"></canvas><canvas class="cells"></canvas><nav class="top">
-<a href="#S30000000/38.0000/138.0000">Japan</a>
-<a href="#S2000000/43.0619/141.3556">Hokkaido</a>
-<a href="#S100000/43.0619/141.3556">City</a>
-<a href="#S8000/43.0619/141.3556">Town</a>
-<a href="#S3000/43.0619/141.3556">Streets</a>
+<section><canvas id="map" role="img" aria-label="Map of the world with Sapporo, Tallinn and Helsinki"></canvas><canvas class="cells"></canvas><nav class="top">
+<a href="#S60000000/50.0000/85.0000">World</a>
+<a href="#S8000/43.0619/141.3556">Sapporo</a>
+<a href="#S8000/59.4375/24.7460">Tallinn</a>
+<a href="#S5000/60.1635/24.9530">Helsinki</a>
 </nav></section>
 <p id="error" role="alert"></p>
 <script type="module">
 import { Ecu } from "./ecu/ecu.js";
 import { camera, cellAt, select } from "./ecu/view.js";
-import { yozora as bvmap } from "./bvmap.js";
 import { drawCells } from "./cells.js";
 import { fromHash, toHash } from "./hash.js";
 
-// Until mix has a world map as .equat, its map of Japan (29 GB, read in small parts) is the lower file
-const MIX = "https://data.source.coop/smartmaps/foil4gr1/mix/", FILES = [MIX + "bvmap-japan-1.equat", MIX + "bvmap-sapporo-7.equat"];
-const start = { scale: 8000, center: [141.3556, 43.0619] };
+// The first is at the bottom. All of them are baked by dwg7/mix
+const FILES = ["osm-world-1", "bvmap-sapporo-7", "etak-tallinn-4", "mtk-helsinki-5"].map((f) => `https://data.source.coop/smartmaps/foil4gr1/mix/${f}.equat`);
+const start = { scale: 60000000, center: [85, 50] };
 try {
-	const map = await Ecu.open(document.getElementById("map"), FILES, {
-		...start, ...fromHash(location.hash),
-		yozora: (layer, p) => bvmap(layer, p) ?? { plane: layer, ...p },   // Japan has bvmap layers, the town is yozora already
-	});
+	const map = await Ecu.open(document.getElementById("map"), FILES, { ...start, ...fromHash(location.hash) });
 	map.on("settle", () => history.replaceState(null, "", toHash(map.view)));
 	map.on("error", (e) => console.warn(e.message));
 	addEventListener("hashchange", () => { const v = fromHash(location.hash); if (v) map.go(v); });
 
-	// lines around the cells that the town file has
-	const town = map.files[1], k = town.minOrder, has = new Set();
-	const around = select(camera({ scale: 20000, lon: start.center[0], lat: start.center[1] }, 1000, 1000), k);
-	await Promise.all(around.map(async (c) => { if (await town.find(k, c.face, c.ix, c.iy)) has.add(c.key); }));
-	const inTown = ({ order, face, ix, iy }) => order >= k && has.has(cellAt(k, face, ix >> (order - k), iy >> (order - k)).key);
+	// lines around the cells that the towns have
+	const towns = map.files.slice(1), has = new Set();
+	await Promise.all(towns.flatMap((t) => select(camera({ scale: 20000, lon: t.center[0], lat: t.center[1] }, 1000, 1000), t.minOrder)
+		.map(async (c) => { if (await t.find(c.order, c.face, c.ix, c.iy)) has.add(c.key); })));
+	const inTown = ({ order, face, ix, iy }) => towns.some(({ minOrder: k }) => order >= k && has.has(cellAt(k, face, ix >> (order - k), iy >> (order - k)).key));
 	const over = document.querySelector(".cells"), lines = () => drawCells(map, over, (c) => inTown(c) ? "rgba(230,170,80,0.55)" : null);
 	map.on("draw", lines); lines();
 	window.map = map;   // for the console

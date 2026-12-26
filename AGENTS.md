@@ -29,7 +29,7 @@ features by style), `nightsky.js` (the one style), `names.js` (the text), `dial.
 ## Progress
 
 - [x] Stage 1: lines and areas, `docs/index.html`. Files can be laid over each other; the tests try it with two
-- [x] Stage 2: the same everywhere, `docs/same.html`, and files over each other, `docs/stack.html`. The world map will come from
-  dwg7/mix as an `.equat`; do not bake it here. Then it takes the place of the map of Japan in `stack.html`
+- [x] Stage 2: the same everywhere, `docs/same.html`, and files over each other, `docs/stack.html`: towns over the world map.
+  All these files are baked by dwg7/mix, not here
 - [x] Stage 3: names, on all three pages
 - [ ] After that: compare ways to take the place of the mix viewer, in `documents/notes/`

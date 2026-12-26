@@ -9,7 +9,7 @@ same area of ground in Sapporo and in Tallinn.
 ![Sapporo Station at 1:10,000](documents/img/desktop-10000.jpg)
 
 See it: [Sapporo](https://dwg7.github.io/ecu/), [two towns at one scale](https://dwg7.github.io/ecu/same.html),
-[a town over all of Japan](https://dwg7.github.io/ecu/stack.html).
+[towns over the world](https://dwg7.github.io/ecu/stack.html).
 
 ![Sapporo and Tallinn at 1:5,000, with the cells](documents/img/same.jpg)
 
