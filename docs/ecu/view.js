@@ -26,6 +26,12 @@ export const scaleRange = (minOrder, maxOrder) => [
 	SIDE0 / 2 ** minOrder / (PX * CELL / 2) * (1 - 1e-9),
 ];
 
+/** The nearest round scale by ratio: 1, 2, 2.5 or 5 times a power of ten */
+export const roundScale = (s) => {
+	const d = 10 ** Math.floor(Math.log10(s)), far = (v) => Math.abs(Math.log(v / s));
+	return [1, 2, 2.5, 5, 10].map((v) => v * d).reduce((a, b) => (far(b) < far(a) ? b : a));
+};
+
 export function camera({ scale, lon, lat }, w, h) {
 	const lo = lon * D2R, la = lat * D2R, high = scale * PX * h / (2 * FOV2);
 	const sl = Math.sin(la), cl = Math.cos(la), so = Math.sin(lo), co = Math.cos(lo);

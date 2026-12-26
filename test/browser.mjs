@@ -70,6 +70,15 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	}
 	assert.match(page.url(), /#S\d+\/\d+\.\d+\/\d+\.\d+$/);
 
+	// the scale button
+	const button = page.locator(".ecu-note button");
+	await page.evaluate(() => map.go({ scale: 23456, center: [141.3508, 43.0687] })); await settled(page);
+	assert.equal(await button.textContent(), "1:23,456");
+	await page.screenshot({ path: `${out}/${name}-button.png` });
+	await button.click(); await settled(page);
+	assert.equal(await button.textContent(), "1:25,000");
+	assert.match(page.url(), /#S25000\/43\.0687\d*\/141\.3508\d*$/);
+
 	await page.evaluate(() => map.go({ scale: 10000, center: [141.3508, 43.0687] })); await settled(page);
 	await page.setViewportSize({ width: height, height: width }); await page.waitForTimeout(100); await settled(page);
 	assert.equal((await state(page)).scale, 10000);

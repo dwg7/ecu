@@ -35,5 +35,6 @@ test("features find their place in the style", () => {
 test("the address keeps the view", () => {
 	assert.deepEqual(fromHash("#S25000/43.0687/141.3508"), { scale: 25000, center: [141.3508, 43.0687] });
 	assert.equal(toHash({ scale: 25000, center: [141.3508, 43.0687] }), "#S25000/43.06870/141.35080");
-	for (const bad of ["", "#13/43/141", "#S0/1/2", "#Sx/1/2"]) assert.equal(fromHash(bad), null);
+	assert.deepEqual(fromHash("#s25000/43.0687/141.3508/-12.5/60"), { scale: 25000, center: [141.3508, 43.0687] });
+	for (const bad of ["", "#S25000/43/141/9", "#13/43/141", "#S0/1/2", "#Sx/1/2"]) assert.equal(fromHash(bad), null);
 });

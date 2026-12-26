@@ -9,7 +9,7 @@ import { Equat } from "./equat.js";
 import { Globe } from "./globe.js";
 import { covers, decode, paint } from "./cell.js";
 import { GROUND, SKY } from "./nightsky.js";
-import { camera, orderFor, outline, pick, scaleRange, select, toScreen } from "./view.js";
+import { camera, orderFor, outline, pick, roundScale, scaleRange, select, toScreen } from "./view.js";
 
 const LOADS = 8;       // requests at one time
 const MARGIN = 64;     // load cells this many px outside the screen: their buildings may reach into it
@@ -183,14 +183,19 @@ export class Ecu {
 		this.#paints.set(c.key, Object.assign(old ?? {}, { cell: c, tex, scale, dpr, from: all, used: this.#count }));
 	}
 
-	/** Attribution and gauges, over the canvas */
+	/** Scale button, gauges and attribution, over the canvas */
 	#note() {
 		const box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
 		if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
 		box.className = "ecu-note";
 		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:11px/1.5 system-ui,sans-serif;color:rgb(234,237,234);text-shadow:0 0 2px rgb(38,48,39),0 0 4px rgb(38,48,39);pointer-events:none";
-		this.gauge = box.appendChild(document.createElement("div"));
-		this.gauge.style.cssText = "white-space:pre-line;font-variant-numeric:tabular-nums";
+		const row = box.appendChild(document.createElement("div"));
+		row.style.cssText = "white-space:pre-line;font-variant-numeric:tabular-nums";
+		this.button = row.appendChild(document.createElement("button"));
+		this.button.type = "button"; this.button.title = "Go to the nearest round scale";
+		this.button.style.cssText = "pointer-events:auto;cursor:pointer;padding:5px 8px;border:1px solid;border-radius:4px;background:rgba(38,48,39,.7);color:inherit;font:inherit;font-size:13px";
+		this.button.onclick = () => this.go({ scale: roundScale(this.at.scale) });
+		this.gauge = row.appendChild(document.createElement("span"));
 		// some bundles write their attribution as HTML: show its text only
 		for (const a of new Set(this.files.map((f) => f.attribution))) box.appendChild(document.createElement("div")).textContent = new DOMParser().parseFromString(a, "text/html").body.textContent;
 		this.canvas.after(box);
@@ -198,8 +203,9 @@ export class Ecu {
 	#gauge() {
 		const { settledMs, files, ...sum } = this.stats, kB = (n) => Math.round(n / 1000).toLocaleString("en");
 		const row = (name, s, end = "") => `${name} · ${s.cells} cells · ${s.requests} requests · ${kB(s.bytes)} kB${end}`;
-		const rows = [row("1:" + Math.round(this.at.scale).toLocaleString("en"), sum, settledMs === null ? " · …" : ` · ${settledMs} ms`)];
+		const rows = [row("", sum, settledMs === null ? " · …" : ` · ${settledMs} ms`)];
 		if (files.length > 1) rows.push(...files.map((f) => row(f.name, f)).reverse());
+		this.button.textContent = "1:" + Math.round(this.at.scale).toLocaleString("en");
 		this.gauge.textContent = rows.join("\n");
 	}
 
