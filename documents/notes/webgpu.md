@@ -7,7 +7,7 @@ The same way of drawing should work in WebGL2, for every browser, with one rende
 
 ## What was tried
 
-The branch `claude/project-thread-ldevua` has a prototype: `src/gpu.js` and a few lines in `ecu.js`. It is not for merging: it is over the 45 KB of `npm test`.
+Commit [8c1d3b3](https://github.com/dwg7/ecu/commit/8c1d3b3) has a prototype: `src/gpu.js` and a few lines in `ecu.js`. It is not in main.
 It does not change the API, `stats`, the names, the dial or the reading of files. Today a cell is painted on a 2D canvas and then pasted on the globe. The prototype
 sends the points of each tile to the GPU once and draws them at every frame, with widths in screen px.
 
@@ -21,8 +21,8 @@ sends the points of each tile to the GPU once and draws them at every frame, wit
 Checked in Chromium 159: Sapporo at those scales, Sapporo over Japan at 1:8,000, the globe at 1:30,000,000. With no usable WebGPU the page
 goes on with WebGL2 by itself. Small differences: line ends are round, not cut; lines are a little sharper.
 
-**Speed on a real GPU is not measured.** Here both ran in software: 60 steps of a zoom took 1.0 s with the prototype and 7.3 s
-today. This says that less work is done, not how much a phone gains. Preparing 20 tiles took 55 ms of CPU, once.
+**Speed is not measured.** This machine has no GPU. An earlier form of this note gave 1.0 s against 7.3 s for a zoom. That was wrong as a
+comparison: the time of the prototype did not wait until the GPU had drawn. Preparing 20 tiles took 55 ms of CPU, once.
 
 ## What is not possible, and why
 
@@ -40,7 +40,7 @@ Loss of the device; a parent tile next to finer tiles of the same file (it is dr
 ## Ways to go
 
 1. **Draw this way in WebGL2 (recommended).** What the prototype uses is in WebGL2 too: instances, stencil, 4 samples, alpha to coverage. One
-   renderer, all browsers, and the canvas painter can go, so the size may stay near today's. Not built yet: this is a judgement.
+   renderer, all browsers, and the canvas painter can go, so the size may stay near today's. hfu said yes on 2026-12-26: see [direct.md](direct.md).
 2. WebGPU over WebGL2, as in the prototype. Two renderers.
 3. Leave it. hfu says that motion is smooth already.
 

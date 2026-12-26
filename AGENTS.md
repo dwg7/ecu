@@ -32,4 +32,5 @@ one cell), `nightsky.js` (the one style), `names.js` (the text), `dial.js` (the 
 - [x] Stage 2: the same everywhere, `docs/same.html`, and files over each other, `docs/stack.html`. The world map will come from
   dwg7/mix as an `.equat`; do not bake it here. Then it takes the place of the map of Japan in `stack.html`
 - [x] Stage 3: names, on all three pages
+- [ ] Trial: lines and areas drawn at every frame, `docs/compare.html` and `docs/direct/` (documents/notes/direct.md). hfu chooses; keep it out of `src/` until then
 - [ ] After that: compare ways to take the place of the mix viewer, in `documents/notes/`
