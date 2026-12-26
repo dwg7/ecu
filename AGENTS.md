@@ -24,12 +24,12 @@ For any agent that works here. What ecu is: [README.md](README.md). Why it is so
 ## Layout
 
 `src/ecu.js` (API, loading, input), `equat.js` (the file), `view.js` (camera, which cells), `cell.js` (MLT to a picture of
-one cell), `nightsky.js` (the one style), `dial.js` (the tachometer), `globe.js` (WebGL), `hpx.js` (HEALPix), `vendor/mlt.js`.
+one cell), `nightsky.js` (the one style), `names.js` (the text), `dial.js` (the tachometer), `globe.js` (WebGL), `hpx.js` (HEALPix), `vendor/mlt.js`.
 
 ## Progress
 
 - [x] Stage 1: lines and areas, `docs/index.html`. Files can be laid over each other; the tests try it with two
 - [x] Stage 2: the same everywhere, `docs/same.html`, and files over each other, `docs/stack.html`. The world map will come from
   dwg7/mix as an `.equat`; do not bake it here. Then it takes the place of the map of Japan in `stack.html`
-- [ ] Stage 3: labels
+- [x] Stage 3: names, on all three pages
 - [ ] After that: compare ways to take the place of the mix viewer, in `documents/notes/`

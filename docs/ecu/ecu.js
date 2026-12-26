@@ -9,6 +9,7 @@ import { Equat } from "./equat.js";
 import { Globe } from "./globe.js";
 import { covers, decode, paint } from "./cell.js";
 import { dial } from "./dial.js";
+import { names, namesIn } from "./names.js";
 import { GROUND, SKY } from "./nightsky.js";
 import { camera, orderFor, outline, pick, roundScale, scaleRange, select, toScreen } from "./view.js";
 
@@ -28,8 +29,9 @@ export class Ecu {
 	#tiles = new Map();     // tile key -> Promise of a decoded tile
 	#paints = new Map();    // cell key -> { cell, tex, scale, dpr, from: Set of tiles, used }
 	#shown = [];            // the last complete picture, kept under the new one while that loads
+	#names = { order: -1, list: [] };   // the names to show, of one order
 	#frame = 0; #timer = 0; #loading = 0; #count = 0; #visible = [];
-	#start = 0; #moved = -Infinity; #settled = null; #failed = 0;
+	#start = 0; #moved = -Infinity; #zoomed = -Infinity; #settled = null; #failed = 0;
 	#on = {}; #off = new AbortController();
 
 	constructor(canvas, files, { scale = 25000, center = files.at(-1)?.center, yozora } = {}) {
@@ -39,6 +41,7 @@ export class Ecu {
 		this.globe = new Globe(canvas);
 		this.brush = document.createElement("canvas");
 		this.pen = this.brush.getContext("2d", { alpha: false });
+		this.names = names(canvas);
 		this.#note();
 		this.#input();
 		this.go({ scale, center });
@@ -57,14 +60,14 @@ export class Ecu {
 		if (![+scale, lon, lat].every(Number.isFinite) || !(scale > 0)) throw new Error("ecu: scale and center must be numbers.");
 		if (this.#failed) { this.#failed = 0; for (const [k, s] of this.#cells) if (s.failed) this.#cells.delete(k); }
 		// however the scale changes, wait for a rest before painting again (a linked map gets its scale from a page)
-		if (this.at && this.#clamp(+scale) !== this.at.scale) this.#moved = performance.now();
+		if (this.at && this.#clamp(+scale) !== this.at.scale) this.#moved = this.#zoomed = performance.now();
 		this.at = { scale: this.#clamp(+scale), lon: wrap(lon), lat: Math.max(-89.9, Math.min(89.9, lat)) };
 		this.#touch();
 	}
 	/** events: "draw" (nothing), "settle" (stats), "error" (Error) */
 	on(name, fn) { (this.#on[name] ??= []).push(fn); return this; }
 	close() {
-		this.#off.abort(); this.sizes.disconnect(); this.note.remove();
+		this.#off.abort(); this.sizes.disconnect(); this.note.remove(); this.names.close();
 		cancelAnimationFrame(this.#frame); clearTimeout(this.#timer);
 		for (const p of this.#paints.values()) this.globe.drop(p.tex);
 		this.globe.close();
@@ -79,7 +82,7 @@ export class Ecu {
 		const cv = this.canvas, w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), gl = this.globe.gl;
 		if (!w || !h || gl.isContextLost()) return;
 		if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-		const now = performance.now(), { scale } = this.at, cam = camera(this.at, w, h), cells = select(cam, orderFor(scale), MARGIN), on = cells.filter((c) => c.on);
+		const now = performance.now(), { scale } = this.at, cam = camera(this.at, w, h), order = orderFor(scale), cells = select(cam, order, MARGIN), on = cells.filter((c) => c.on);
 		this.#count++; this.#visible = on;
 
 		for (const c of cells) {
@@ -87,7 +90,8 @@ export class Ecu {
 			if (s) s.used = this.#count;
 			else if (this.#loading < LOADS) this.#load(c);
 		}
-		let waiting = false, resting = false;
+		const zooming = now - this.#zoomed < REST;   // then there is one more frame, for the names
+		let waiting = false, resting = zooming;
 		const near = new Map(cells.map((c) => [c.key, c]));
 		for (const c of on) {
 			const p = this.#paints.get(c.key);
@@ -107,6 +111,9 @@ export class Ecu {
 		for (const p of now_) if (p.tex || !done) list.push([p.cell, p.tex]);
 		this.globe.draw(cam, list, GROUND, SKY);
 		if (done) this.#shown = now_;
+		// at a new order the old names stay until the new picture is complete, like the picture itself
+		if (done || order === this.#names.order) this.#names = { order, list: cells.flatMap((c) => (this.#cells.get(c.key)?.tiles ?? []).flatMap((t) => (t ? namesIn(t, c) : [])).reverse()) };
+		this.names(cam, scale, dpr, this.#names.list, zooming);
 
 		trim(this.#cells, 400, this.#count);
 		trim(this.#paints, on.length + 40, this.#count, (p) => this.globe.drop(p.tex));
@@ -189,27 +196,30 @@ export class Ecu {
 
 	/** Over the canvas: the numbers (open with the dial), the dial, the scale button, the attribution */
 	#note() {
-		const box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
+		// plates with no light through them: names of the map lie under them
+		const plate = ";width:fit-content;border-radius:4px;background:rgb(28,30,34)", box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
 		if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
 		box.className = "ecu-note";
-		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:11px/1.5 system-ui,sans-serif;color:rgb(234,237,234);text-shadow:0 0 2px rgb(38,48,39),0 0 4px rgb(38,48,39);pointer-events:none";
+		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:11px/1.5 system-ui,sans-serif;color:rgb(234,237,234);pointer-events:none";
 		this.gauge = box.appendChild(document.createElement("div"));
-		this.gauge.style.cssText = "white-space:pre-line;font-variant-numeric:tabular-nums";
+		this.gauge.style.cssText = "padding:4px 8px;white-space:pre-line;font-variant-numeric:tabular-nums" + plate;
 		this.gauge.hidden = true;
 		const row = box.appendChild(document.createElement("div"));
 		row.style.cssText = "display:flex;gap:6px;margin:4px 0";
 		const button = (onclick) => {
 			const b = row.appendChild(document.createElement("button"));
 			b.type = "button"; b.onclick = onclick;
-			b.style.cssText = "pointer-events:auto;cursor:pointer;height:36px;padding:0 8px;border:0;border-radius:4px;background:rgba(28,30,34,.85);color:inherit;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums";
+			b.style.cssText = "pointer-events:auto;cursor:pointer;height:36px;padding:0 8px;border:0;color:inherit;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums" + plate;
 			return b;
 		};
 		this.dial = dial(button((e) => { e.currentTarget.ariaExpanded = !(this.gauge.hidden = !this.gauge.hidden); this.#draw(); }));
 		this.button = button(() => this.go({ scale: roundScale(this.at.scale) }));
 		this.button.title = "Go to the nearest round scale";
 		// some bundles write their attribution as HTML: show its text only
-		for (const a of new Set(this.files.map((f) => f.attribution))) box.appendChild(document.createElement("div")).textContent = new DOMParser().parseFromString(a, "text/html").body.textContent;
-		this.canvas.after(box);
+		const credit = box.appendChild(document.createElement("div"));
+		credit.style.cssText = "padding:0 8px" + plate;
+		for (const a of new Set(this.files.map((f) => f.attribution))) credit.appendChild(document.createElement("div")).textContent = new DOMParser().parseFromString(a, "text/html").body.textContent;
+		this.canvas.nextSibling.after(box);
 	}
 	#gauge(waiting) {
 		this.dial(waiting, this.#failed);

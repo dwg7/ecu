@@ -45,6 +45,9 @@ On the map, at the bottom left:
 - the scale, `1:23,456`. A click goes to the nearest round scale: 1, 2, 2.5 or 5 times a power of ten.
 - the attribution of every open file, always.
 
+Names come from the points of the `label` plane. Where two touch, the one with the higher `rank` stays. While the scale changes,
+names only go; new ones come when the hand rests. They lie on a canvas of their own (`.ecu-names`) right after yours.
+
 The address belongs to your page, not to ecu. To keep the view in it (`#S25000/43.0687/141.3508`), copy [docs/hash.js](docs/hash.js); [docs/index.html](docs/index.html)
 shows the three lines it takes.
 
@@ -61,9 +64,9 @@ ecu does few things, on purpose.
 - Input: `.equat` files, vector, MLT, authalic latitude, WGS84 or GRS80. Not the form with 12 PMTiles files, not MVT,
   images or elevation, not geodetic bundles. It refuses those and says why.
 - View: straight down, north up. No tilt, no rotation, no zoom levels, no Mercator.
-- Style: one, with ground, water, green, roads, rails, buildings and boundaries, in the colours of nightsky. No MapLibre
+- Style: one, with ground, water, green, roads, rails, buildings, boundaries and names, in the colours of nightsky. No MapLibre
   styles, no choice.
-- No labels yet.
+- Names: points only, level, in one size, in the fonts of the system. No text along a line, no icons, no vertical writing.
 
 ## Try and test
 

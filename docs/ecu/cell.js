@@ -9,7 +9,7 @@ import { BASE, STACK, keyOf } from "./nightsky.js";
 
 const AREA = new Set(STACK.filter((s) => !s.width).map((s) => s.key));
 
-/** MLT bytes -> { style key: Map(rank -> [{ box, parts }]) }. Coordinates are 0..1 over the tile, y to the north-west.
+/** MLT bytes -> { style key: Map(rank -> [{ box, parts, name }]) }. Coordinates are 0..1 over the tile, y to the north-west.
  *  `yozora(layer, props, type)` may turn other data into yozora properties (null drops the feature). */
 export function decode(bytes, yozora) {
 	const out = {};
@@ -31,7 +31,7 @@ export function decode(bytes, yozora) {
 			}
 			const rank = Math.round(Number(p.rank ?? 0.3) * 100) / 100, ranks = (out[key] ??= new Map());
 			if (!ranks.has(rank)) ranks.set(rank, []);
-			ranks.get(rank).push({ box, parts });
+			ranks.get(rank).push({ box, parts, name: p.name });
 		}
 	}
 	return out;
