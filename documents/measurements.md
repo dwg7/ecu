@@ -157,3 +157,22 @@ now with whole cells at the rim, land under Tallinn, and names of streets:
 
 `docs/stack.html` at 1:8,000: on a phone nothing of Japan is read any more but its head (1 request, 16 kB); on a desktop 8 cells at the rim,
 13 requests, 390 kB (before: 20 cells, 25 requests, 758 kB).
+
+### Towns over the world
+
+`docs/stack.html`: `osm-world-1` (1.07 GB) below `bvmap-sapporo-7`, `etak-tallinn-4` and `mtk-helsinki-5`. Measured with a local copy of the world map.
+Each file costs one request of 16 kB at the start; the towns that are not on the screen cost nothing more.
+
+| View | Phone: world cells, requests, kB | Phone: town | Desktop: world | Desktop: town |
+|---|---|---|---|---|
+| World, 1:60,000,000 | 9, 10, 66 | | 9, 10, 66 | |
+| Gulf of Finland, 1:2,000,000 | 7, 7, 173 | | 20, 11, 254 | |
+| Helsinki, 1:250,000 | 8, 11, 388 | | 19, 24, 638 | |
+| Sapporo, 1:50,000 | 6, 4, 76 | | 14, 6, 101 | |
+| Sapporo, 1:8,000 | 0, 1, 16 | 8, 10, 289 | 8, 3, 49 | 13, 14, 422 |
+| Tallinn, 1:8,000 | 0, 1, 16 | 7, 10, 351 | 7, 3, 57 | 14, 16, 508 |
+| Sapporo, 1:3,000 | 0, 1, 16 | 5, 7, 64 | 0, 1, 16 | 17, 19, 158 |
+| Tallinn, 1:3,000 | 0, 1, 16 | 5, 8, 111 | 0, 1, 16 | 13, 18, 202 |
+
+Under a town nothing of the world is read but its head. Between about 1:350,000 and the first cells of a town, order 8 is only enlarged: at 1:50,000 it still
+reads as a map, at 1:8,000 (Helsinki, whose file starts at about 1:5,500) the coast is a rough polygon.

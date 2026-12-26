@@ -59,10 +59,9 @@ Newest last. Each one says what and why.
     a new scale now waits for a rest before it paints again, as the hand does, so a linked map is as smooth as the first. Both: 108 bytes.
 23. **The demos read the town files that mix publishes**, straight from data.source.coop. ecu gets no MVT decoder. Until mix published MLT
     (`bvmap-sapporo-7`, `etak-tallinn-4`, 2026-12-26) `docs/data/` held copies made by a tool; both are gone. So `same.html` and its test need the network now.
-24. **`stack.html` lays Sapporo over mix's map of Japan** (`bvmap-japan-1.equat`, 29 GB, on data.source.coop). It is MLT and
-    authalic, and has orders 1 to 14, so it shows today what the world map will do. The page needs that server. It has bvmap
-    layers, so the table of the first demo is used for it (8). To mark the cells of the town the page asks `map.files`, which is
-    inside the line of 21: a second reader would read the head of the file twice, and the API should not grow for one demo.
+24. **`stack.html` lays three towns over mix's map of the world** (`osm-world-1`, orders 0 to 8; Sapporo, Tallinn and Helsinki), all in the
+    yozora schema, so no table is needed. Before, mix's map of Japan was the lower file. To mark the cells of the towns the page asks
+    `map.files`, which is inside the line of 21: a second reader would read the head of each file twice, and the API should not grow for one demo.
 25. **The limit is 45 KB with names.** hfu's later message kept "40 KB" and the order of the stages. That is read as the limit of stage 1;
     the brief gives 45 KB for stage 3.
 26. **Every point of the `label` plane with a `name` is drawn**, whatever its class. nightsky gives `symbol` no text, but all names of the
