@@ -19,7 +19,9 @@ for (const name of ["wide", "town"]) writeFileSync(join(site, "data", name + ".e
 const page0 = readFileSync(join(site, "index.html"), "utf8");
 writeFileSync(join(site, "two.html"), page0.replace('["data/sapporo.equat"]', '["data/wide.equat", "data/town.equat"]'));
 const server = await serve(site), base = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+// same.html reads the published files of mix, so this test needs the network
+const proxy = process.env.HTTPS_PROXY && { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1" };
+const browser = await chromium.launch({ proxy, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const settled = (page) => page.waitForFunction(() => [window.maps ?? window.map].flat().every((m) => m?.stats && m.stats.settledMs !== null), null, { timeout: 20000 });
 /** Wheel, then wait for the view to change and settle */
 async function wheel(page, dy) {

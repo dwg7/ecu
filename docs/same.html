@@ -15,10 +15,11 @@ import { SIDE0 } from "./ecu/hpx.js";
 import { orderFor } from "./ecu/view.js";
 import { drawCells } from "./cells.js";
 
-const TOWNS = [["sapporo", "bvmap-sapporo-6", [141.3556, 43.0619]], ["tallinn", "etak-tallinn-3", [24.746, 59.4375]]];
+const MIX = "https://data.source.coop/smartmaps/foil4gr1/mix/";
+const TOWNS = [["sapporo", "bvmap-sapporo-7", [141.3556, 43.0619]], ["tallinn", "etak-tallinn-4", [24.746, 59.4375]]];
 let scale = 5000;   // of both
 try {
-	const maps = await Promise.all(TOWNS.map(([id, file, center]) => Ecu.open(document.getElementById(id), [`data/${file}.equat`], { scale, center })));
+	const maps = await Promise.all(TOWNS.map(([id, file, center]) => Ecu.open(document.getElementById(id), [`${MIX}${file}.equat`], { scale, center })));
 	const follow = (map) => {
 		if (map.view.scale !== scale) {
 			// this map leads. When the other cannot go as far, this one comes back to it.

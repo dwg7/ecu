@@ -57,8 +57,8 @@ Newest last. Each one says what and why.
 22. **One new event, `"draw"`**, for what a page lays over or beside a map (21): in the demos the link between two scales and the cell
     lines (`docs/cells.js`). Without it a page must look at `map.view` 60 times a second, also at rest. `go` with
     a new scale now waits for a rest before it paints again, as the hand does, so a linked map is as smooth as the first. Both: 108 bytes.
-23. **The town files in `docs/data/` are MLT copies of the MVT files of mix**, cell by cell (`tools/to-mlt.js`). ecu gets no MVT
-    decoder. The copies go away when mix publishes MLT.
+23. **The demos read the town files that mix publishes**, straight from data.source.coop. ecu gets no MVT decoder. Until mix published MLT
+    (`bvmap-sapporo-7`, `etak-tallinn-4`, 2026-12-26) `docs/data/` held copies made by a tool; both are gone. So `same.html` and its test need the network now.
 24. **`stack.html` lays Sapporo over mix's map of Japan** (`bvmap-japan-1.equat`, 29 GB, on data.source.coop). It is MLT and
     authalic, and has orders 1 to 14, so it shows today what the world map will do. The page needs that server. It has bvmap
     layers, so the table of the first demo is used for it (8). To mark the cells of the town the page asks `map.files`, which is
