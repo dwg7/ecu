@@ -6,8 +6,8 @@ const RED = 20, FULL = 100;
 export const turn = (n) => 180 * Math.min(1, Math.log(1 + n) / Math.log(1 + FULL));
 
 const ARC = 'd="M10 52A40 40 0 0 1 90 52" stroke-width="5"', red = "#ff6b5e";
-const SVG = `<svg viewBox="0 0 100 64" width="36" aria-hidden="true" fill="none" stroke="currentColor" style="display:block">
-<path ${ARC} opacity=".4"/><path ${ARC} stroke="${red}" pathLength="180" stroke-dasharray="0 ${turn(RED)} 180"/>
+const SVG = `<svg viewBox="0 0 100 64" width="25" aria-hidden="true" fill="none" stroke="currentColor" style="display:block;margin:auto">
+<path ${ARC} opacity=".4"/><path ${ARC} stroke="${red}" opacity=".6" pathLength="180" stroke-dasharray="0 ${turn(RED)} 180"/>
 ${[0, 5, 10, 20, 50, 100].map((n) => `<path d="M10 52h-6" stroke-width="2" transform="rotate(${turn(n)} 50 52)"/>`).join("")}
 <path d="M50 52H16" stroke-width="4" stroke-linecap="round" style="transform-origin:50px 52px"/>
 <circle cx="50" cy="52" r="4.5" fill="currentColor"/><text x="50" y="42" text-anchor="middle" font-size="26" fill="${red}" stroke="none">⚠</text></svg>`;
