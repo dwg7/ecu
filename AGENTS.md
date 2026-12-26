@@ -8,6 +8,7 @@ For any agent that works here. What ecu is: [README.md](README.md). Why it is so
 - **Take away, do not add.** The limits in the README are the design. When you want to add something, do not. Write the
   reason in DECISIONS.md and ask hfu.
 - Small enough to put in `docs/vendor/` of dwg7/mix: 40 KB with gzip, 45 KB with labels. `npm test` checks this.
+- Write and review as for an embedded device: every byte, request, timer and allocation needs a reason. No work while at rest.
 - Plain ES modules. No build, no runtime packages.
 - Work on a branch, open a PR. **hfu merges.** Commit author email: `18297+hfu@users.noreply.github.com`.
 - One PR per stage. Do not start a stage before the last one works.
@@ -23,7 +24,7 @@ For any agent that works here. What ecu is: [README.md](README.md). Why it is so
 ## Layout
 
 `src/ecu.js` (API, loading, input), `equat.js` (the file), `view.js` (camera, which cells), `cell.js` (MLT to a picture of
-one cell), `nightsky.js` (the one style), `globe.js` (WebGL), `hpx.js` (HEALPix), `vendor/mlt.js`.
+one cell), `nightsky.js` (the one style), `dial.js` (the tachometer), `globe.js` (WebGL), `hpx.js` (HEALPix), `vendor/mlt.js`.
 
 ## Progress
 
