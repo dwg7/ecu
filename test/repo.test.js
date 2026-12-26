@@ -34,6 +34,13 @@ test("features find their place in the style", () => {
 	for (const k of ["road0", "road2", "subway1", "building0", ...BASE, of("boundary", "admin-boundary"), of("stream", "river-centerline"), of("transport", "road-edge"), of("transport", "rail-track")]) assert.ok(keys.has(k), k);
 });
 
+test("a road is one line while it is thin, and two edges when it is wide", () => {
+	const [edges, inside] = STACK.filter((s) => s.key === "road0").map((s) => s.width);
+	for (const scale of [3e7, 1e5, 25000]) for (const rank of [0.1, 0.5, 1]) { assert.equal(inside(rank, scale), 0); assert.ok(edges(rank, scale) <= 3); }
+	for (const rank of [0.3, 1]) assert.ok(Math.abs(edges(rank, 500) - inside(rank, 500) - 1.6) < 1e-9);
+	for (let s = 30000, old = 0; s > 200; s /= 1.02) { const w = edges(0.9, s); assert.ok(w > old && inside(0.9, s) < w); old = w; }
+});
+
 test("the address keeps the view", () => {
 	assert.deepEqual(fromHash("#S25000/43.0687/141.3508"), { scale: 25000, center: [141.3508, 43.0687] });
 	assert.equal(toHash({ scale: 25000, center: [141.3508, 43.0687] }), "#S25000/43.06870/141.35080");

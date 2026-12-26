@@ -11,7 +11,7 @@ import { covers, decode, paint } from "./cell.js";
 import { dial } from "./dial.js";
 import { names, namesIn } from "./names.js";
 import { GROUND, SKY } from "./nightsky.js";
-import { camera, orderFor, outline, pick, roundScale, scaleRange, select, toScreen } from "./view.js";
+import { camera, glide, orderFor, outline, pick, roundScale, scaleRange, select, toScreen } from "./view.js";
 
 const LOADS = 8;       // requests at one time
 const MARGIN = 64;     // load cells this many px outside the screen: their buildings may reach into it
@@ -32,6 +32,7 @@ export class Ecu {
 	#names = { order: -1, list: [] };   // the names to show, of one order
 	#frame = 0; #timer = 0; #loading = 0; #count = 0; #visible = [];
 	#start = 0; #moved = -Infinity; #zoomed = -Infinity; #settled = null; #failed = 0;
+	#down = new Map(); #glide = null;   // the fingers on the map; the way left after a flick
 	#on = {}; #off = new AbortController();
 
 	constructor(canvas, files, { scale = 25000, center = files.at(-1)?.center, yozora } = {}) {
@@ -58,6 +59,7 @@ export class Ecu {
 	go({ scale = this.at?.scale, center = [this.at.lon, this.at.lat] }) {
 		const [lon, lat] = center.map(Number);
 		if (![+scale, lon, lat].every(Number.isFinite) || !(scale > 0)) throw new Error("ecu: scale and center must be numbers.");
+		this.#glide = null;
 		if (this.#failed) { this.#failed = 0; for (const [k, s] of this.#cells) if (s.failed) this.#cells.delete(k); }
 		// however the scale changes, wait for a rest before painting again (a linked map gets its scale from a page)
 		if (this.at && this.#clamp(+scale) !== this.at.scale) this.#moved = this.#zoomed = performance.now();
@@ -82,7 +84,9 @@ export class Ecu {
 		const cv = this.canvas, w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), gl = this.globe.gl;
 		if (!w || !h || gl.isContextLost()) return;
 		if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-		const now = performance.now(), { scale } = this.at, cam = camera(this.at, w, h), order = orderFor(scale), cells = select(cam, order, MARGIN), on = cells.filter((c) => c.on);
+		const now = performance.now();
+		if (this.#glide) this.#slide(now);
+		const { scale } = this.at, cam = camera(this.at, w, h), order = orderFor(scale), cells = select(cam, order, MARGIN), on = cells.filter((c) => c.on);
 		this.#count++; this.#visible = on;
 
 		for (const c of cells) {
@@ -118,7 +122,7 @@ export class Ecu {
 		trim(this.#cells, 400, this.#count);
 		trim(this.#paints, on.length + 40, this.#count, (p) => this.globe.drop(p.tex));
 		if (resting) { clearTimeout(this.#timer); this.#timer = setTimeout(() => this.#draw(), REST); }
-		if (!waiting && !resting && !this.#loading && this.#settled === null) {
+		if (!waiting && !resting && !this.#down.size && !this.#glide && !this.#loading && this.#settled === null) {
 			this.#settled = Math.round(performance.now() - this.#start);
 			this.#emit("settle", this.stats);
 		}
@@ -197,24 +201,26 @@ export class Ecu {
 	/** Over the canvas: the numbers (open with the dial), the dial, the scale button, the attribution */
 	#note() {
 		// plates with no light through them: names of the map lie under them
-		const plate = ";width:fit-content;border-radius:4px;background:rgb(28,30,34)", box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
+		const plate = ";width:fit-content;border-radius:4px;background:rgb(" + GROUND + ")", box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
 		if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
 		box.className = "ecu-note";
-		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:11px/1.5 system-ui,sans-serif;color:rgb(234,237,234);pointer-events:none";
+		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:10px/1.5 system-ui,sans-serif;color:rgb(176,184,177);pointer-events:none";
 		this.gauge = box.appendChild(document.createElement("div"));
 		this.gauge.style.cssText = "padding:4px 8px;white-space:pre-line;font-variant-numeric:tabular-nums" + plate;
 		this.gauge.hidden = true;
 		const row = box.appendChild(document.createElement("div"));
-		row.style.cssText = "display:flex;gap:6px;margin:4px 0";
+		// the size of MapLibre's NavigationControl: 29 px, one plate, a thin line between the buttons. The colours stay under those of the map
+		row.style.cssText = "display:flex;margin:6px 0;box-shadow:0 0 0 1px rgba(255,255,255,.12)" + plate;
 		const button = (onclick) => {
 			const b = row.appendChild(document.createElement("button"));
 			b.type = "button"; b.onclick = onclick;
-			b.style.cssText = "pointer-events:auto;cursor:pointer;height:36px;padding:0 8px;border:0;color:inherit;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums" + plate;
+			b.style.cssText = "pointer-events:auto;cursor:pointer;height:29px;min-width:29px;padding:0;border:0;border-radius:4px;background:none;color:inherit;font:12px system-ui,sans-serif;font-variant-numeric:tabular-nums";
 			return b;
 		};
 		this.dial = dial(button((e) => { e.currentTarget.ariaExpanded = !(this.gauge.hidden = !this.gauge.hidden); this.#draw(); }));
 		this.button = button(() => this.go({ scale: roundScale(this.at.scale) }));
 		this.button.title = "Go to the nearest round scale";
+		this.button.style.cssText += "padding:0 8px;border-left:1px solid rgba(255,255,255,.12);border-radius:0 4px 4px 0";
 		// some bundles write their attribution as HTML: show its text only
 		const credit = box.appendChild(document.createElement("div"));
 		credit.style.cssText = "padding:0 8px" + plate;
@@ -237,22 +243,40 @@ export class Ecu {
 		this.#moved = performance.now();
 		this.go({ scale, center: a && b ? [this.at.lon + wrap(a[0] - b[0]), this.at.lat + a[1] - b[1]] : undefined });
 	}
+	/** One frame of a glide: fast first, then slower, and at the end nothing runs */
+	#slide(now) {
+		const g = this.#glide, t = Math.min(1, (now - g.start) / g.ms), k = 1 - (1 - t) ** 3, x = this.canvas.clientWidth / 2, y = this.canvas.clientHeight / 2;
+		this.#drag(x, y, x + g.x * (k - g.k), y + g.y * (k - g.k));
+		g.k = k;
+		if (t < 1) this.#glide = g;   // go() has stopped it
+	}
 	#input() {
-		const cv = this.canvas, down = new Map(), signal = this.#off.signal;
+		let track = null;   // the last moves of one finger; none after a pinch
+		const cv = this.canvas, down = this.#down, signal = this.#off.signal;
 		const listen = (name, fn) => cv.addEventListener(name, fn, { signal, passive: false });
 		cv.style.touchAction = "none";
-		listen("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); down.set(e.pointerId, [e.offsetX, e.offsetY]); });
+		listen("pointerdown", (e) => {
+			cv.setPointerCapture(e.pointerId); down.set(e.pointerId, [e.offsetX, e.offsetY]);
+			track = down.size === 1 ? [[e.timeStamp, e.offsetX, e.offsetY]] : null;
+			this.#glide = null;
+		});
 		listen("pointermove", (e) => {
 			const p = down.get(e.pointerId), q = [e.offsetX, e.offsetY];
 			if (!p) return;
 			down.set(e.pointerId, q);
+			if (track?.push([e.timeStamp, ...q]) > 32) track.shift();
 			if (down.size === 1) this.#drag(...p, ...q);
 			else if (down.size === 2) {
 				const o = [...down].find(([id]) => id !== e.pointerId)[1], mid = (r) => [(r[0] + o[0]) / 2, (r[1] + o[1]) / 2], far = (r) => Math.max(1, Math.hypot(r[0] - o[0], r[1] - o[1]));
 				this.#drag(...mid(p), ...mid(q), far(p) / far(q));
 			}
 		});
-		for (const name of ["pointerup", "pointercancel"]) listen(name, (e) => down.delete(e.pointerId));
+		for (const name of ["pointerup", "pointercancel"]) listen(name, (e) => {
+			if (!down.delete(e.pointerId) || down.size) return;
+			const g = name === "pointerup" && track && !matchMedia("(prefers-reduced-motion: reduce)").matches && glide(track, e.timeStamp);
+			if (g) this.#glide = { ...g, start: performance.now(), k: 0 };
+			this.#touch();
+		});
 		listen("wheel", (e) => { e.preventDefault(); this.#drag(e.offsetX, e.offsetY, e.offsetX, e.offsetY, Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.002))); });
 		listen("dblclick", (e) => this.#drag(e.offsetX, e.offsetY, e.offsetX, e.offsetY, 0.5));
 		listen("webglcontextlost", (e) => e.preventDefault());

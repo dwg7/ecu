@@ -59,6 +59,17 @@ export function pick(cam, x, y) {
 	return ecefToLonLat(cam.C.map((v, i) => v + d[i] * t));
 }
 
+/** How a pan goes on after the hand lets go, with the numbers of MapLibre GL JS (handler_inertia.ts).
+ *  track: [ms, x, y] of the last moves, now: ms of the release. Returns { x, y, ms }: how far, in px, and for how long. Null: stay. */
+export function glide(track, now) {
+	const last = track.filter(([t]) => now - t <= 160), from = last.find(([t], i) => now - t <= 60 || i === last.length - 2), to = last.at(-1);
+	if (!from || from === to) return null;
+	const x = to[1] - from[1], y = to[2] - from[2], px = Math.hypot(x, y);
+	if (!px) return null;
+	const speed = Math.min(1400, 300 * px / Math.max(16, now - from[0])), s = speed / 750;
+	return { x: x / px * speed * s / 2, y: y / px * speed * s / 2, ms: s * 1000 };
+}
+
 /** Outline (south, east, north, west corners with the edge middles between them) and centre, ECEF */
 const RING = [[0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1], [0.5, 1], [0, 1], [0, 0.5], [0.5, 0.5]];
 const at = (c, x, y) => { const s = 2 ** c.order, [lo, la] = faceToLonLat(c.face, (c.ix + x) / s, (c.iy + y) / s); return ecef(lo, la); };

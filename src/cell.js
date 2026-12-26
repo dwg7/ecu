@@ -85,7 +85,9 @@ function one(g, N, cell, tiles, pen, scale, over, far) {
 		if (st.from < scale) continue;
 		const ranks = new Set(from.flatMap((m) => [...(m.t.features[st.key]?.keys() ?? [])]));
 		for (const rank of [...ranks].sort((a, b) => a - b)) {
-			if (st.width) g.beginPath();
+			const width = st.width?.(rank, scale);
+			if (width === 0) continue;
+			if (width) g.beginPath();
 			for (const m of from) for (const f of m.t.features[st.key]?.get(rank) ?? []) {
 				if (!near(m, f)) continue;
 				if (st.width) { for (const a of f.parts) trace(g, a, m, over); continue; }
@@ -96,7 +98,7 @@ function one(g, N, cell, tiles, pen, scale, over, far) {
 			if (!st.width) continue;
 			// the path is in canvas px already; this transform shapes only the pen
 			g.setTransform(...pen, 0, 0);
-			g.strokeStyle = st.color; g.lineWidth = st.width(rank, scale);
+			g.strokeStyle = st.color; g.lineWidth = width;
 			g.setLineDash(st.dash ? st.dash.map((d) => d * g.lineWidth) : []);
 			g.stroke();
 			g.setTransform(1, 0, 0, 1, 0, 0);
