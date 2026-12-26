@@ -1,5 +1,5 @@
 // Checks docs/ in a real Chromium. For development; `npm test` does not run it.
-// Usage: node test/browser.mjs [folder for screenshots]   (needs Playwright)
+// Usage: node test/browser.mjs [folder for screenshots] [phone or desktop: only this one]   (needs Playwright)
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -31,6 +31,7 @@ async function wheel(page, dy) {
 const state = (page) => page.evaluate(() => ({ ...map.view, ...map.stats }));
 
 for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }]]) {
+	if (process.argv[3] && process.argv[3] !== name) continue;
 	const context = await browser.newContext(options), page = await context.newPage(), noise = [];
 	// "GPU stall due to ReadPixels" is about taking screenshots, not about the page
 	page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/GPU stall due to ReadPixels/.test(m.text())) noise.push(m.text()); });
@@ -51,6 +52,7 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 		const cdp = await context.newCDPSession(page), touch = (type, ...p) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });
 		await touch("touchStart", [x, y]);
 		for (let i = 1; i <= 10; i++) await touch("touchMove", [x + 10 * i, y]);
+		await page.waitForTimeout(200);   // a hand that rests does not flick
 		await touch("touchEnd"); await settled(page);
 		const b = await state(page), metres = (a.center[0] - b.center[0]) * 111320 * Math.cos(43.0687 * Math.PI / 180);
 		assert.ok(Math.abs(metres - 280) < 3, `100 px at 1:10,000 is 280 m, got ${metres}`);
@@ -60,7 +62,7 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 		const c = await state(page);
 		assert.ok(Math.abs(c.scale - 5000) < 30, `a pinch to twice the size gives 1:5,000, got ${c.scale}`);
 	} else {
-		await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 100, y, { steps: 10 }); await page.mouse.up(); await settled(page);
+		await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 100, y, { steps: 10 }); await page.waitForTimeout(200); await page.mouse.up(); await settled(page);
 		const b = await state(page), metres = (b.center[0] - a.center[0]) * 111320 * Math.cos(43.0687 * Math.PI / 180);
 		assert.ok(Math.abs(metres - 280) < 3, `100 px at 1:10,000 is 280 m, got ${metres}`);
 		await page.mouse.move(300, 200);
@@ -69,6 +71,30 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 		assert.ok(await wheel(page, -100000) > 173, "the finest scale is kept");
 	}
 	assert.match(page.url(), /#S\d+\/\d+\.\d+\/\d+\.\d+$/);
+
+	// a flick: the map glides on, says "settle" once at the end, and stops at a touch. Our own events, for exact times.
+	const flick = (stop) => page.evaluate(async (stop) => {
+		const send = (type, x, ms) => { const e = new PointerEvent(type, { pointerId: 1, clientX: x, clientY: 200 }); Object.defineProperty(e, "timeStamp", { value: ms }); map.canvas.dispatchEvent(e); };
+		const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), deg = 0.00028 * 10000 / (111320 * Math.cos(43.0687 * Math.PI / 180));
+		let settles = 0, draws = 0; map.on("settle", () => settles++).on("draw", () => draws++);
+		map.canvas.setPointerCapture = () => {};
+		map.go({ scale: 10000, center: [141.3508, 43.0687] }); await wait(1500);
+		settles = 0;
+		send("pointerdown", 100, 0);
+		for (let i = 1; i <= 5; i++) { send("pointermove", 100 + 20 * i, 10 * i); await new Promise(requestAnimationFrame); }
+		const held = settles, at = map.view.center[0];
+		send("pointerup", 200, 50);   // 2,000 px/s: MapLibre goes on for 240 px in 0.8 s
+		if (stop) { while (map.view.center[0] === at) await new Promise(requestAnimationFrame); send("pointerdown", 200, 1000); send("pointerup", 200, 1100); }
+		const early = map.view.center[0]; await wait(2500);
+		const end = draws; await wait(300);
+		delete map.canvas.setPointerCapture;
+		return { held, settles, px: (at - map.view.center[0]) / deg, after: (early - map.view.center[0]) / deg, rest: draws - end };
+	}, stop);
+	const free = await flick(false), caught = await flick(true);
+	console.log(name, "flick", JSON.stringify({ free, caught }));
+	assert.ok(Math.abs(free.px - 240) < 2);
+	assert.deepEqual([free.held, free.settles, free.rest, caught.held, caught.after, caught.rest], [0, 1, 0, 0, 0, 0]);
+	assert.ok(caught.px > 0 && caught.px < 240);
 
 	// the scale button
 	const button = page.locator(".ecu-note button >> nth=1");
