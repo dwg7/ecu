@@ -54,6 +54,7 @@ export class Ecu {
 	go({ scale = this.at?.scale, center = [this.at.lon, this.at.lat] }) {
 		const [lon, lat] = center.map(Number);
 		if (![+scale, lon, lat].every(Number.isFinite) || !(scale > 0)) throw new Error("ecu: scale and center must be numbers.");
+		if (this.#failed) { this.#failed = 0; for (const [k, s] of this.#cells) if (s.failed) this.#cells.delete(k); }
 		this.at = { scale: this.#clamp(+scale), lon: wrap(lon), lat: Math.max(-89.9, Math.min(89.9, lat)) };
 		this.#touch();
 	}
@@ -62,7 +63,8 @@ export class Ecu {
 	close() {
 		this.#off.abort(); this.sizes.disconnect(); this.note.remove();
 		cancelAnimationFrame(this.#frame); clearTimeout(this.#timer);
-		this.globe.gl.getExtension("WEBGL_lose_context")?.loseContext();
+		for (const p of this.#paints.values()) this.globe.drop(p.tex);
+		this.globe.close();
 	}
 
 	#emit(name, v) { for (const fn of this.#on[name] ?? []) fn(v); }
@@ -177,7 +179,8 @@ export class Ecu {
 			paint(this.pen, N, c, from, [y[1] / det, -x[1] / det, -y[0] / det, x[0] / det], scale, `rgb(${GROUND})`);
 			tex = this.globe.upload(this.brush, tex ?? undefined);
 		}
-		this.#paints.set(c.key, { cell: c, tex, scale, dpr, from: all, used: this.#count });
+		// the same object again: #shown may hold it too, and only one of the two would be kept from trim
+		this.#paints.set(c.key, Object.assign(old ?? {}, { cell: c, tex, scale, dpr, from: all, used: this.#count }));
 	}
 
 	/** Attribution and gauges, over the canvas */
@@ -205,7 +208,6 @@ export class Ecu {
 		const { clientWidth: w, clientHeight: h } = this.canvas, a = pick(camera(this.at, w, h), x0, y0), scale = this.#clamp(this.at.scale * f);
 		const b = pick(camera({ ...this.at, scale }, w, h), x1, y1);
 		this.#moved = performance.now();
-		if (this.#failed) { this.#failed = 0; for (const [k, s] of this.#cells) if (s.failed) this.#cells.delete(k); }
 		this.go({ scale, center: a && b ? [this.at.lon + wrap(a[0] - b[0]), this.at.lat + a[1] - b[1]] : undefined });
 	}
 	#input() {

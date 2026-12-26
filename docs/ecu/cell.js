@@ -29,7 +29,7 @@ export function decode(bytes, yozora) {
 				});
 				if (type === 2 && !AREA.has(key)) parts.push(...border(a)); else parts.push(a);
 			}
-			const rank = Math.round((p.rank ?? 0.3) * 100) / 100, ranks = (out[key] ??= new Map());
+			const rank = Math.round(Number(p.rank ?? 0.3) * 100) / 100, ranks = (out[key] ??= new Map());
 			if (!ranks.has(rank)) ranks.set(rank, []);
 			ranks.get(rank).push({ box, parts });
 		}

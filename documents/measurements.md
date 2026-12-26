@@ -7,14 +7,14 @@ Size of `src/` with gzip -9, each file by itself, comments included (limit 40 KB
 | File | Bytes |
 |---|---|
 | `vendor/mlt.js` | 18,719 |
-| `ecu.js` | 5,325 |
+| `ecu.js` | 5,374 |
 | `view.js` | 2,408 |
 | `equat.js` | 2,632 |
-| `globe.js` | 2,364 |
-| `cell.js` | 2,647 |
-| `nightsky.js` | 1,751 |
+| `globe.js` | 2,483 |
+| `cell.js` | 2,652 |
+| `nightsky.js` | 1,806 |
 | `hpx.js` | 1,675 |
-| **Sum** | **37,521** |
+| **Sum** | **37,749** |
 
 First view of the Sapporo sample (`node test/browser.mjs`), Chromium 159, local server:
 

@@ -66,6 +66,14 @@ export class Globe {
 		return tex;
 	}
 	drop(tex) { if (tex) this.gl.deleteTexture(tex); }
+	/** Free the memory but keep the canvas's context, so that another map can open on the same canvas */
+	close() {
+		const gl = this.gl;
+		for (const m of this.meshes.values()) { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); }
+		this.meshes.clear();
+		gl.deleteBuffer(this.index); gl.deleteProgram(gl.getParameter(gl.CURRENT_PROGRAM));
+		gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+	}
 
 	/** list: [cell, texture or null for plain ground], drawn in this order */
 	draw(cam, list, ground, sky) {

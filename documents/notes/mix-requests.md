@@ -14,3 +14,5 @@ Notes only. ecu writes nothing to dwg7/mix. Each request has a reason and eviden
    have no `zone/land` row, so in Tallinn and Helsinki the world map would be read and would show between the areas. Not checked
    in the published bundles.
 5. **The small-scale world map as one `.equat`**, yozora, MLT, authalic. hfu said on 2026-12-26 that mix will bake it.
+   **Please put the sea in as `zone/water` areas.** Plain ground and `zone/land` have the same colour in nightsky, so without sea
+   areas the coast cannot be seen. Seen on 2026-12-26 with the Tahiti fixture of hfu/equat, which has land areas but no sea.

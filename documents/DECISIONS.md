@@ -38,6 +38,7 @@ Newest last. Each one says what and why.
     upper tile where there is a gap.
 17. **Where the upper file has a gap, both are drawn.** Roads of both then show. A town file should have a land area under it
     (notes/mix-requests.md, 4).
+18. **A road or rail without `state` is drawn as `surface`.** `state` is optional in yozora; the nightsky filters would drop it.
 
 ## Known limits
 

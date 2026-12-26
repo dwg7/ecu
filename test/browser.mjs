@@ -94,6 +94,17 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	}
 	await page.goto(`${base}#S10000/43.0687/141.3508`); await settled(page);
 
+	// close, then open another map on the same canvas
+	const reopened = await page.evaluate(async () => {
+		const cv = map.canvas, { Ecu } = await import("./ecu/ecu.js"), { yozora } = await import("./bvmap.js");
+		map.close();
+		window.map = await Ecu.open(cv, ["data/town.equat"], { scale: 5000, center: map.view.center, yozora });
+		await new Promise((ok) => map.on("settle", ok));
+		return { error: map.globe.gl.getError(), lost: map.globe.gl.isContextLost(), town: map.stats.files[0].cells };
+	});
+	assert.ok(!reopened.lost && !reopened.error && reopened.town > 0, JSON.stringify(reopened));
+	await page.screenshot({ path: `${out}/${name}-reopened.png` });
+
 	await page.evaluate(() => map.close());
 	assert.equal(await page.locator(".ecu-note").count(), 0);
 	assert.deepEqual(noise, []);

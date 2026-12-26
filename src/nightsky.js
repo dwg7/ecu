@@ -24,7 +24,6 @@ const byRank = (rank) => lerp(rank, [[0.1, 1], [0.5, 3], [0.9, 6], [1, 7]]);
 const way = (times, plus = 0) => (rank, scale) => byRank(rank) * grow(scale) * times + plus;
 const px = (w) => () => w;
 
-const fill = (key, color) => ({ key, color });
 /** dash is in line widths; from is the coarsest scale that shows the line */
 const line = (key, color, width, dash, from = Infinity) => ({ key, color, width, dash, from });
 
@@ -56,14 +55,15 @@ export const BASE = ["land", "water", "landcover"];
 export const PLANES = ["zone", "contour", "stream", "boundary", "transport", "building", "works", "zone-outline", "label"];
 
 const ROAD = { tunnel: "tunnel", surface: "road", bridge: "road" }, RAIL = { tunnel: "subway", underground: "subway", surface: "rail", bridge: "rail" };
-/** The STACK key of a yozora feature, or null when the style does not draw it. type: 0 point, 1 line, 2 area. */
-export function keyOf({ plane, class: c, state, level = 0 }, type) {
-	const n = Math.min(2, level);
+/** The STACK key of a yozora feature, or null when the style does not draw it. type: 0 point, 1 line, 2 area.
+ *  level and state are optional in yozora. Number(): MLT gives 64 bit integers as BigInt. */
+export function keyOf({ plane, class: c, state, level }, type) {
+	const n = Math.min(2, Number(level ?? 0));
 	if (type === 0 || n < 0) return null;
 	if (plane === "zone") return type === 2 && BASE.includes(c) ? c : null;
 	if (plane === "building") return type === 2 ? "building" + n : null;
 	if (plane === "boundary") return "boundary";
-	if (c === "road") return ROAD[state]?.concat(n) ?? null;
-	if (c === "rail") return RAIL[state]?.concat(n) ?? null;
+	if (c === "road") return ROAD[state ?? "surface"]?.concat(n) ?? null;
+	if (c === "rail") return RAIL[state ?? "surface"]?.concat(n) ?? null;
 	return ["river-centerline", "rail-track", "road-edge"].includes(c) ? c : null;
 }

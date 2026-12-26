@@ -24,7 +24,8 @@ test("features find their place in the style", () => {
 	const of = (plane, c, more, type = 1) => keyOf({ plane, class: c, ...more }, type);
 	assert.equal(of("transport", "road", { state: "surface" }), "road0");
 	assert.equal(of("transport", "road", { state: "bridge", level: 5 }), "road2");
-	assert.equal(of("transport", "rail", { state: "underground", level: 1 }), "subway1");
+	assert.equal(of("transport", "rail", { state: "underground", level: 1n }), "subway1");
+	assert.equal(of("transport", "road", { level: null }), "road0");
 	assert.equal(of("building", "building-part", {}, 2), "building0");
 	assert.equal(of("zone", "landcover", {}, 2), "landcover");
 	for (const [plane, c, type] of [["label", "text", 0], ["label", "text", 1], ["contour", "contour", 1], ["works", "structure", 2], ["zone", "settlement", 2], ["zone", "land", 1]]) assert.equal(of(plane, c, {}, type), null);
