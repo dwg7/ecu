@@ -1,6 +1,6 @@
 # Requests for mix
 
-Notes only. A prompt for mix made from this list was given to hfu on 2026-12-26. ecu writes nothing to dwg7/mix. Each request has a reason and evidence.
+Notes only. Tile production is mix's (hfu, 2026-12-27); its next bakes are in mix, `documents/tile-production.md`. A prompt for mix made from this list was given to hfu on 2026-12-26. ecu writes nothing to dwg7/mix. Each request has a reason and evidence.
 mix answered 1, 2, 4, 6 and 8 to 10 with `bvmap-sapporo-7`, `etak-tallinn-4`, `overture-tallinn-5` and `mtk-helsinki-5` (published 2026-12-26; what each one
 has is in mix, `documents/runs/town-bundles-mlt.md`), and 5 with `osm-world-1`. The text below is as it was written, about the files before them.
 

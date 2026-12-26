@@ -12,6 +12,8 @@ For any agent that works here. What ecu is: [README.md](README.md). Why it is so
 - Plain ES modules. No build, no runtime packages.
 - Work on a branch, open a PR. **hfu merges.** Commit author email: `18297+hfu@users.noreply.github.com`.
 - One PR per stage. Do not start a stage before the last one works.
+- **ecu bakes no tiles.** dwg7/mix bakes them, and ecu reads what mix publishes (hfu, 2026-12-27; mix:
+  [tile-production.md](https://github.com/dwg7/mix/blob/main/documents/tile-production.md)).
 - Write nothing to dwg7/mix, hfu/equat or the EqualTiles repositories. Put requests in `documents/notes/mix-requests.md`.
 - Ask hfu before: GitHub Pages settings, npm, releases, posts anywhere else.
 - Do not read or copy ortho-earth (GPL-3.0).
