@@ -22,7 +22,7 @@ import { drawCells } from "./cells.js";
 import { fromHash, toHash } from "./hash.js";
 
 // Until mix has a world map as .equat, its map of Japan (29 GB, read in small parts) is the lower file
-const FILES = ["https://data.source.coop/smartmaps/foil4gr1/mix/bvmap-japan-1.equat", "data/bvmap-sapporo-6.equat"];
+const MIX = "https://data.source.coop/smartmaps/foil4gr1/mix/", FILES = [MIX + "bvmap-japan-1.equat", MIX + "bvmap-sapporo-7.equat"];
 const start = { scale: 8000, center: [141.3556, 43.0619] };
 try {
 	const map = await Ecu.open(document.getElementById("map"), FILES, {

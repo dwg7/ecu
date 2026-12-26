@@ -139,3 +139,21 @@ Size of `src/`: 43,129 bytes with gzip (limit 45,000); before, 42,569.
 **Time between frames, the first numbers from a real device:** hfu's iPhone (model and browser not noted), Sapporo sample, read from the compare page of PR 9.
 About 17 ms a frame for the old way and the new. The worst frame changed from try to try, for both. 17 ms is the limit of a 60 Hz screen: both keep
 up, and this does not say which has more room. Battery is not measured. Without a GPU the new way is slower: notes/direct.md.
+
+## 2026-12-26, the town files of mix
+
+The demos read `bvmap-sapporo-7` and `etak-tallinn-4` from data.source.coop. First view of `docs/same.html` as in the table of stage 2,
+now with whole cells at the rim, land under Tallinn, and names of streets:
+
+| Window | Scale | Sapporo: cells, requests, kB | Tallinn: cells, requests, kB |
+|---|---|---|---|
+| Phone | 1:8,000 | 4, 7, 188 | 4, 9, 335 |
+| | 1:5,000 | 7, 8, 71 | 6, 9, 122 |
+| | 1:2,500 | 6, 9, 37 | 8, 6, 90 |
+| | 1:1,000 | 6, 5, 26 | 4, 2, 35 |
+| Desktop | 1:5,000 | 16, 24, 195 | 16, 25, 269 |
+| | 1:2,500 | 15, 25, 80 | 18, 8, 111 |
+| | 1:1,000 | 13, 7, 32 | 12, 5, 81 |
+
+`docs/stack.html` at 1:8,000: on a phone nothing of Japan is read any more but its head (1 request, 16 kB); on a desktop 8 cells at the rim,
+13 requests, 390 kB (before: 20 cells, 25 requests, 758 kB).
