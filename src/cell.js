@@ -1,8 +1,8 @@
 // Derived from the vector part of EqualTiles site/viewer/sources.js (commit 0d4c923).
 // Copyright (c) 2026 Kenji Yoshida. MIT License, see LICENSES/equaltiles-MIT.txt
-// Changes for ecu: the yozora schema and nightsky style, widths in screen px, features of the neighbour cells.
+// Changes for ecu: the yozora schema and nightsky style, no canvas: globe.js draws.
 //
-// MLT bytes -> features sorted by style, and the painter that draws them on one cell's canvas.
+// MLT bytes -> features sorted by style.
 
 import { decodeTile } from "./vendor/mlt.js";
 import { BASE, STACK, keyOf } from "./nightsky.js";
@@ -64,61 +64,4 @@ export function covers(tile, cell) {
 		for (let q = 0; q < S; q++) { const x = x0 + (q + 0.5) / S / n; if (xs.filter((v) => v < x).length % 2) hit[r * S + q] = 1; }
 	}
 	return hit.every(Boolean);
-}
-
-/** Paint one cell. g: 2D context of an N × N canvas. row 0 is y = 0.
- *  stacks: one list of tiles [{ order, ix, iy, features }] per bundle, bottom first: the cell's own tile and its neighbours.
- *  pen: [a, b, c, d], the matrix from screen px to canvas px. It keeps a round pen round on the screen,
- *  because a HEALPix cell is not a square there. */
-export function paint(g, N, cell, stacks, pen, scale, ground) {
-	g.setTransform(1, 0, 0, 1, 0, 0);
-	g.fillStyle = ground; g.fillRect(0, 0, N, N);
-	g.lineJoin = "round"; g.lineCap = "butt";
-	const over = Math.hypot(pen[0], pen[1]), far = 32 * Math.max(over, Math.hypot(pen[2], pen[3]));
-	for (const tiles of stacks) one(g, N, cell, tiles, pen, scale, over, far);
-}
-function one(g, N, cell, tiles, pen, scale, over, far) {
-	const from = tiles.map((t) => { const n = 2 ** (cell.order - t.order); return { t, s: n * N, x: (t.ix * n - cell.ix) * N, y: (t.iy * n - cell.iy) * N }; });
-	const near = (m, f) => f.box[0] * m.s + m.x < N + far && f.box[2] * m.s + m.x > -far && f.box[1] * m.s + m.y < N + far && f.box[3] * m.s + m.y > -far;
-
-	for (const st of STACK) {
-		if (st.from < scale) continue;
-		const ranks = new Set(from.flatMap((m) => [...(m.t.features[st.key]?.keys() ?? [])]));
-		for (const rank of [...ranks].sort((a, b) => a - b)) {
-			const width = st.width?.(rank, scale);
-			if (width === 0) continue;
-			if (width) g.beginPath();
-			for (const m of from) for (const f of m.t.features[st.key]?.get(rank) ?? []) {
-				if (!near(m, f)) continue;
-				if (st.width) { for (const a of f.parts) trace(g, a, m, over); continue; }
-				g.beginPath();
-				for (const a of f.parts) { trace(g, a, m, 0); g.closePath(); }
-				g.fillStyle = st.color; g.fill("evenodd");
-			}
-			if (!st.width) continue;
-			// the path is in canvas px already; this transform shapes only the pen
-			g.setTransform(...pen, 0, 0);
-			g.strokeStyle = st.color; g.lineWidth = width;
-			g.setLineDash(st.dash ? st.dash.map((d) => d * g.lineWidth) : []);
-			g.stroke();
-			g.setTransform(1, 0, 0, 1, 0, 0);
-		}
-	}
-}
-
-/** Add a line. An end that lies on the tile's edge was cut there: make it `over` px longer, so the two halves overlap. */
-function trace(g, a, m, over) {
-	const n = a.length;
-	const end = (i, j) => {
-		let x = a[i] * m.s + m.x, y = a[i + 1] * m.s + m.y;
-		if (over && (a[i] === 0 || a[i] === 1 || a[i + 1] === 0 || a[i + 1] === 1)) {
-			const dx = (a[i] - a[j]) * m.s, dy = (a[i + 1] - a[j + 1]) * m.s, l = Math.hypot(dx, dy) || 1;
-			x += dx / l * over; y += dy / l * over;
-		}
-		return [x, y];
-	};
-	if (n < 4) return;
-	g.moveTo(...end(0, 2));
-	for (let i = 2; i < n - 2; i += 2) g.lineTo(a[i] * m.s + m.x, a[i + 1] * m.s + m.y);
-	g.lineTo(...end(n - 2, n - 4));
 }

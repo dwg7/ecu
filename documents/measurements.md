@@ -131,3 +131,11 @@ Pan: 120 frames, a loop of about 330 m to each side. Zoom: 240 frames, scale × 
 The price: in a long zoom the map loses names on the way (from 67 to a mean of 29 at 1:10,000) and gets them back at the rest.
 `test/browser.mjs` checks both towns, on phone and desktop, with the clock set to 16 ms a frame. With the real clock of this machine
 and 2 device px per CSS px a frame took more than the 120 ms of a rest, and there 26 names of Sapporo came back during one zoom. Time per frame is not measured: this machine has no GPU.
+
+## 2026-12-26, lines and areas at every frame
+
+Size of `src/`: 43,129 bytes with gzip (limit 45,000); before, 42,569.
+
+**Time between frames, the first numbers from a real device:** hfu's iPhone (model and browser not noted), Sapporo sample, read from the compare page of PR 9.
+About 17 ms a frame for the old way and the new. The worst frame changed from try to try, for both. 17 ms is the limit of a 60 Hz screen: both keep
+up, and this does not say which has more room. Battery is not measured. Without a GPU the new way is slower: notes/direct.md.
