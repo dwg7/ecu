@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ecu: two ways to draw</title>
+<link rel="icon" href="data:,">
+<style>
+html, body { margin: 0; height: 100%; background: rgb(12, 15, 20); color: rgb(176, 184, 177); font: 12px/1.5 system-ui, sans-serif; overflow: hidden; }
+canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; cursor: grab; }
+canvas:active { cursor: grabbing; }
+#top { position: absolute; z-index: 1; top: 8px; left: 8px; display: flex; align-items: center; border-radius: 4px; background: rgb(47, 58, 48); box-shadow: 0 0 0 1px rgba(255, 255, 255, .12); }
+#top button { height: 36px; padding: 0 12px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+#top button[aria-pressed=true] { background: rgb(176, 184, 177); color: rgb(28, 35, 29); }
+#pace { padding: 0 10px; font-variant-numeric: tabular-nums; }
+#error { position: absolute; inset: 0; margin: auto; width: min(32em, 80vw); height: max-content; }
+#error:empty { display: none; }
+</style>
+<body>
+<div id="top"><button data-way="ecu">Today</button><button data-way="direct">Trial</button><span id="pace">move the map</span></div>
+<p id="error" role="alert"></p>
+<script type="module">
+// The same place drawn by ecu as it is, and by the trial in direct/. One map is open at a time, so that they do not slow each other.
+import { yozora } from "./bvmap.js";
+import { fromHash, toHash } from "./hash.js";
+
+const pace = document.getElementById("pace"), buttons = [...document.querySelectorAll("#top button")];
+let map, now = 0, view = { scale: 10000, center: [141.3508, 43.0687], ...fromHash(location.hash) };
+
+async function open(way) {
+	const turn = ++now;
+	for (const b of buttons) b.ariaPressed = b.dataset.way === way;
+	try {
+		const { Ecu } = await import(`./${way}/ecu.js`);
+		if (turn !== now) return;
+		if (map) { view = map.view; map.close(); map.canvas.remove(); map = null; }
+		// a new canvas: the two ask for different WebGL contexts
+		const canvas = document.createElement("canvas");
+		canvas.role = "img"; canvas.ariaLabel = "Map of the area around Sapporo Station";
+		document.body.prepend(canvas);
+		const next = await Ecu.open(canvas, ["data/sapporo.equat"], { ...view, yozora });
+		if (turn !== now) { next.close(); canvas.remove(); return; }
+		map = window.map = next;
+		map.on("error", (e) => console.warn(e.message));
+		// time from frame to frame while the map moves; a longer stop starts a new count
+		let last = 0, times = [];
+		map.on("draw", () => {
+			const t = performance.now(), ms = t - last;
+			last = t;
+			if (ms > 500) { times = []; return; }
+			times.push(ms);
+		});
+		map.on("settle", () => {
+			history.replaceState(null, "", toHash(map.view));
+			if (times.length < 10) return;
+			times.sort((a, b) => a - b);
+			pace.textContent = `${Math.round(times[times.length >> 1])} ms a frame, worst ${Math.round(times.at(-1))}`;
+		});
+	} catch (e) { document.getElementById("error").textContent = e.message; }
+}
+for (const b of buttons) b.onclick = () => { pace.textContent = "move the map"; open(b.dataset.way); };
+addEventListener("hashchange", () => { const v = fromHash(location.hash); if (v) map?.go(v); });
+open("direct");
+</script>
+</body>
+</html>
