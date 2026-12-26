@@ -8,10 +8,10 @@ Newest last. Each one says what and why.
    highest. The Sapporo sample goes from 1:44,411 to 1:174.
 3. **Zoom became scale through the cell.** An order k tile of bvmap is a 512 px tile at zoom k + 2, so zoom 12, 16 and 20 are
    1:44,400, 1:2,780 and 1:173. This matches Web Mercator at 49° latitude. No latitude goes in.
-4. **A cell is painted for the scale on the screen**, and again when the scale has changed and the hand rests for 120 ms.
+4. (Replaced by 35.) **A cell is painted for the scale on the screen**, and again when the scale has changed and the hand rests for 120 ms.
    So lines keep their width in px. While the hand moves, the old picture is stretched. A cell is not square on the
    screen, so the pen is shaped to stay round there.
-5. **Neighbours are drawn into each cell.** Buildings are stored whole in one tile and reach over its edge. ecu loads cells up
+5. (Drawing: replaced by 35. The 64 px stay.) **Neighbours are drawn into each cell.** Buildings are stored whole in one tile and reach over its edge. ecu loads cells up
    to 64 px outside the screen for this. Lines are cut at the edge; their ends are made 1 px longer so no seam shows.
 6. **WGS84 is used for GRS80 bundles too.** The difference is at most 0.1 mm.
 7. **Road edges and rail tracks start at 1:5,550, not at zoom 17 and 16.** This is a change from nightsky. In the sample,
@@ -89,6 +89,10 @@ Newest last. Each one says what and why.
 34. **The dial and the scale have the size of MapLibre's `NavigationControl`** (hfu, 2026-12-26: close to it, and quiet): 29 px high, one plate with
     round corners and a thin rim, a thin line between the two. **The map is the star, never the controls**: the plate has the colour of the
     ground, and its text is dimmer than the names on the map. White, as in MapLibre, would be the brightest thing on the screen.
+35. **Lines and areas are drawn at every frame** (hfu compared both ways on an iPhone on 2026-12-26: about 17 ms a frame for each). Before, a cell was painted on a
+    2D canvas and pasted on the globe; in a zoom it was stretched, and painted again at the rest. Now the points of a tile go to the GPU once, and
+    the widths are right during a zoom too. One renderer less. Areas go through the stencil, so no triangulation. Each tile is drawn whole and once; a finer tile
+    hides the coarser one of its file with a square of ground. Line ends are round. WebGPU gives nothing more here: notes/webgpu.md. The trial and its numbers: notes/direct.md.
 
 ## Known limits
 
@@ -97,8 +101,7 @@ Newest last. Each one says what and why.
 - Two files that both draw a place (17) can both name it, if the names do not touch.
 - The browser picks the shapes of Han characters from the language of the page: set `lang` on it.
 - Dashes start again at each cell edge.
-- Half-transparent lines (tunnels, subways) overlap for 1 px at a cell edge.
+- Where the browser gives no multisampling, edges are rougher.
 - A building that reaches more than 64 px into the screen from a cell outside it is cut until that cell is near.
 - A gap thinner than 1/16 of a cell may be missed (16). It shows the plain ground.
-- Buildings that cross the edge between two of the 12 HEALPix faces are cut there. The sample has no such edge.
 - The sample's order 11 has 5 cells, so its outline at coarse scales is a set of diamonds. This is the data.

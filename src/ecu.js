@@ -7,16 +7,16 @@
 
 import { Equat } from "./equat.js";
 import { Globe } from "./globe.js";
-import { covers, decode, paint } from "./cell.js";
+import { covers, decode } from "./cell.js";
 import { dial } from "./dial.js";
 import { names, namesIn } from "./names.js";
 import { GROUND, SKY } from "./nightsky.js";
-import { camera, glide, orderFor, outline, pick, roundScale, scaleRange, select, toScreen } from "./view.js";
+import { camera, glide, orderFor, pick, roundScale, scaleRange, select } from "./view.js";
 
 const LOADS = 8;       // requests at one time
 const MARGIN = 64;     // load cells this many px outside the screen: their buildings may reach into it
-const REST = 120;      // ms without input before cells are painted again at a new scale
-const BUDGET = 12;     // ms of painting per frame
+const REST = 120;      // ms without a change of scale before new names come
+const BUDGET = 12;     // ms per frame to hand tiles to the GPU
 
 export class Ecu {
 	/** urls: .equat files, the first at the bottom. If one cannot be drawn, none is opened.
@@ -27,11 +27,10 @@ export class Ecu {
 
 	#cells = new Map();     // cell key -> { tiles, done, used }: the finest tile of each file, none under a full cover
 	#tiles = new Map();     // tile key -> Promise of a decoded tile
-	#paints = new Map();    // cell key -> { cell, tex, scale, dpr, from: Set of tiles, used }
-	#shown = [];            // the last complete picture, kept under the new one while that loads
+	#shown = [];            // the tiles of the last complete picture, one list per file, kept while the new one loads
 	#names = { order: -1, list: [] };   // the names to show, of one order
 	#frame = 0; #timer = 0; #loading = 0; #count = 0; #visible = [];
-	#start = 0; #moved = -Infinity; #zoomed = -Infinity; #settled = null; #failed = 0;
+	#start = 0; #zoomed = -Infinity; #settled = null; #failed = 0;
 	#down = new Map(); #glide = null;   // the fingers on the map; the way left after a flick
 	#on = {}; #off = new AbortController();
 
@@ -40,8 +39,6 @@ export class Ecu {
 		this.canvas = canvas; this.files = files; this.yozora = yozora;
 		this.range = scaleRange(Math.min(...files.map((f) => f.minOrder)), Math.max(...files.map((f) => f.maxOrder)));
 		this.globe = new Globe(canvas);
-		this.brush = document.createElement("canvas");
-		this.pen = this.brush.getContext("2d", { alpha: false });
 		this.names = names(canvas);
 		this.#note();
 		this.#input();
@@ -61,8 +58,8 @@ export class Ecu {
 		if (![+scale, lon, lat].every(Number.isFinite) || !(scale > 0)) throw new Error("ecu: scale and center must be numbers.");
 		this.#glide = null;
 		if (this.#failed) { this.#failed = 0; for (const [k, s] of this.#cells) if (s.failed) this.#cells.delete(k); }
-		// however the scale changes, wait for a rest before painting again (a linked map gets its scale from a page)
-		if (this.at && this.#clamp(+scale) !== this.at.scale) this.#moved = this.#zoomed = performance.now();
+		// however the scale changes, new names wait for a rest (a linked map gets its scale from a page)
+		if (this.at && this.#clamp(+scale) !== this.at.scale) this.#zoomed = performance.now();
 		this.at = { scale: this.#clamp(+scale), lon: wrap(lon), lat: Math.max(-89.9, Math.min(89.9, lat)) };
 		this.#touch();
 	}
@@ -71,7 +68,6 @@ export class Ecu {
 	close() {
 		this.#off.abort(); this.sizes.disconnect(); this.note.remove(); this.names.close();
 		cancelAnimationFrame(this.#frame); clearTimeout(this.#timer);
-		for (const p of this.#paints.values()) this.globe.drop(p.tex);
 		this.globe.close();
 	}
 
@@ -95,34 +91,24 @@ export class Ecu {
 			else if (this.#loading < LOADS) this.#load(c);
 		}
 		const zooming = now - this.#zoomed < REST;   // then there is one more frame, for the names
-		let waiting = false, resting = zooming;
-		const near = new Map(cells.map((c) => [c.key, c]));
-		for (const c of on) {
-			const p = this.#paints.get(c.key);
-			if (p) p.used = this.#count;
-			const from = this.#from(c, near);
-			if (!from) { waiting = true; continue; }
-			const old = p && (p.scale !== scale || p.dpr !== dpr), all = new Set(from.flat()), fresh = p && [...all].every((t) => p.from.has(t));
-			if (fresh && !old) continue;
-			if (fresh && now - this.#moved < REST) { resting = true; continue; }
-			if (performance.now() - now > BUDGET) { waiting = true; this.#draw(); continue; }
-			this.#paint(c, from, all, cam, scale, dpr, p);
-		}
-
-		const done = on.every((c) => this.#paints.has(c.key)), list = cells.map((c) => [c, null]);
-		if (!done) for (const p of this.#shown) { p.used = this.#count; if (p.tex) list.push([p.cell, p.tex]); }
-		const now_ = on.map((c) => this.#paints.get(c.key)).filter(Boolean);
-		for (const p of now_) if (p.tex || !done) list.push([p.cell, p.tex]);
-		this.globe.draw(cam, list, GROUND, SKY);
-		if (done) this.#shown = now_;
+		let added = 0;
+		const ready = (s) => s?.done && s.tiles.every((t) => {
+			if (!t || this.globe.has(t)) return true;
+			if (added && performance.now() - now > BUDGET) return false;
+			this.globe.add(t); added++;
+			return true;
+		});
+		const here = cells.map((c) => this.#cells.get(c.key)).filter(ready), done = here.length === cells.length;
+		const tiles = this.files.map((_, i) => [...new Set([...(done ? [] : this.#shown[i] ?? []), ...here.map((s) => s.tiles[i])])].filter((t) => t && this.globe.has(t)));
+		this.globe.draw(cam, tiles, scale, dpr, GROUND, SKY);
+		if (done) this.#shown = tiles; else if (!this.#loading) this.#draw();
 		// at a new order the old names stay until the new picture is complete, like the picture itself
 		if (done || order === this.#names.order) this.#names = { order, list: cells.flatMap((c) => (this.#cells.get(c.key)?.tiles ?? []).flatMap((t) => (t ? namesIn(t, c) : [])).reverse()) };
 		this.names(cam, scale, dpr, this.#names.list, zooming);
 
 		trim(this.#cells, 400, this.#count);
-		trim(this.#paints, on.length + 40, this.#count, (p) => this.globe.drop(p.tex));
-		if (resting) { clearTimeout(this.#timer); this.#timer = setTimeout(() => this.#draw(), REST); }
-		if (!waiting && !resting && !this.#down.size && !this.#glide && !this.#loading && this.#settled === null) {
+		if (zooming) { clearTimeout(this.#timer); this.#timer = setTimeout(() => this.#draw(), REST); }
+		if (done && !zooming && !this.#down.size && !this.#glide && !this.#loading && this.#settled === null) {
 			this.#settled = Math.round(performance.now() - this.#start);
 			this.#emit("settle", this.stats);
 		}
@@ -156,7 +142,7 @@ export class Ecu {
 				if (!e) continue;
 				// another cell may have asked for the same tile while we looked it up
 				if (!this.#tiles.has(key)) {
-					const t = file.read(e).then((b) => ({ order: k, ix, iy, features: decode(b, this.yozora) }));
+					const t = file.read(e).then((b) => ({ order: k, face: c.face, ix, iy, features: decode(b, this.yozora) }));
 					t.catch(() => this.#tiles.delete(key));
 					this.#tiles.set(key, t);
 					if (this.#tiles.size > 200) this.#tiles.delete(this.#tiles.keys().next().value);
@@ -165,37 +151,6 @@ export class Ecu {
 			return this.#tiles.get(key);
 		}
 		return null;
-	}
-
-	/** The tiles to paint a cell from, one list per file: its own, and those of the neighbours on this face that are loaded too.
-	 *  null: not all here yet. */
-	#from(c, near) {
-		const around = [];
-		for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-			const key = `${c.order}/${c.face}/${c.ix + dx}/${c.iy + dy}`;
-			if (!near.has(key)) continue;
-			const s = this.#cells.get(key);
-			if (!s?.done) return null;
-			around.push(s.tiles);
-		}
-		const own = this.#cells.get(c.key).tiles;
-		// a tile of another order would cover this cell a second time
-		return this.files.map((_, i) => own[i] ? [...new Set(around.map((t) => t[i]).filter((t) => t?.order === own[i].order))] : []);
-	}
-
-	#paint(c, from, all, cam, scale, dpr, old) {
-		let tex = old?.tex ?? null;
-		if (all.size) {
-			// the cell's x and y edges on the screen
-			const s = outline(c).map((P) => toScreen(cam, P)), x = [s[3][0] - s[7][0], s[3][1] - s[7][1]], y = [s[5][0] - s[1][0], s[5][1] - s[1][1]];
-			const N = Math.max(16, Math.min(2048, Math.ceil(Math.max(Math.hypot(...x), Math.hypot(...y)) * dpr)));
-			const det = (x[0] * y[1] - x[1] * y[0]) / N;
-			this.brush.width = this.brush.height = N;
-			paint(this.pen, N, c, from, [y[1] / det, -x[1] / det, -y[0] / det, x[0] / det], scale, `rgb(${GROUND})`);
-			tex = this.globe.upload(this.brush, tex ?? undefined);
-		}
-		// the same object again: #shown may hold it too, and only one of the two would be kept from trim
-		this.#paints.set(c.key, Object.assign(old ?? {}, { cell: c, tex, scale, dpr, from: all, used: this.#count }));
 	}
 
 	/** Over the canvas: the numbers (open with the dial), the dial, the scale button, the attribution */
@@ -240,7 +195,6 @@ export class Ecu {
 	#drag(x0, y0, x1, y1, f = 1) {
 		const { clientWidth: w, clientHeight: h } = this.canvas, a = pick(camera(this.at, w, h), x0, y0), scale = this.#clamp(this.at.scale * f);
 		const b = pick(camera({ ...this.at, scale }, w, h), x1, y1);
-		this.#moved = performance.now();
 		this.go({ scale, center: a && b ? [this.at.lon + wrap(a[0] - b[0]), this.at.lat + a[1] - b[1]] : undefined });
 	}
 	/** One frame of a glide: fast first, then slower, and at the end nothing runs */
@@ -280,7 +234,7 @@ export class Ecu {
 		listen("wheel", (e) => { e.preventDefault(); this.#drag(e.offsetX, e.offsetY, e.offsetX, e.offsetY, Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.002))); });
 		listen("dblclick", (e) => this.#drag(e.offsetX, e.offsetY, e.offsetX, e.offsetY, 0.5));
 		listen("webglcontextlost", (e) => e.preventDefault());
-		listen("webglcontextrestored", () => { this.globe = new Globe(cv); this.#paints.clear(); this.#shown = []; this.#touch(); });
+		listen("webglcontextrestored", () => { this.globe = new Globe(cv); this.#shown = []; this.#touch(); });
 		this.sizes = new ResizeObserver(() => this.#touch());
 		this.sizes.observe(cv);
 	}
@@ -288,7 +242,7 @@ export class Ecu {
 
 const wrap = (lon) => (lon >= -180 && lon < 180 ? lon : ((lon + 540) % 360 + 360) % 360 - 180);
 /** Forget the oldest entries that this frame did not use */
-function trim(map, max, frame, drop) {
+function trim(map, max, frame) {
 	if (map.size <= max) return;
-	for (const [k, v] of [...map].filter(([, v]) => v.used < frame).sort((a, b) => a[1].used - b[1].used).slice(0, map.size - max)) { drop?.(v); map.delete(k); }
+	for (const [k] of [...map].filter(([, v]) => v.used < frame).sort((a, b) => a[1].used - b[1].used).slice(0, map.size - max)) map.delete(k);
 }
