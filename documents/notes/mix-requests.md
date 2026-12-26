@@ -32,3 +32,10 @@ Notes only. ecu writes nothing to dwg7/mix. Each request has a reason and eviden
    attribution of the file and starts at its middle, so such a file would open in the sea without a credit. `mtk-helsinki-3` and
    `-4` have an attribution, but not the bounds.
 7. **`bvmap-japan-1` works under a town in ecu**, with a table for its layers. A yozora version of it would need no table.
+8. **Give names a `rank`.** Seen on 2026-12-26: in `bvmap-sapporo-6` none of the `label` features has one (`none` in `mappings/bvmap.csv`), so
+   ecu cannot know that 札幌駅 matters more than a post office. The source has the kind of name in `vt_code`. `docs/bvmap.js` shows a small
+   table that works: wards 1, stations 0.8, parts of town 0.5, the rest 0.3.
+9. **More names for Tallinn.** `etak-tallinn-3` has 17 names (churches, monuments, trees), all on `symbol`; the other 119 points have
+   none. No street and no part of town has a name. `overture-tallinn-4` has thousands of places with ranks, but it is 7.4 MB, not 1.0.
+10. **Numbers among the names.** `bvmap-sapporo-6` has `symbol-text` such as `22` (code 7201), which look like heights. On a map
+    without symbols they read like road numbers. The plane `contour`, class `elevation-value`, seems the better place.

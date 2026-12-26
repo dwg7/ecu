@@ -112,3 +112,22 @@ Times are still not measured: this machine has no GPU. hfu opened the first demo
 works and starts fast. That is an impression, not a number.
 
 Size of `src/`: 39,478 bytes with gzip (limit 40,000).
+
+## 2026-12-26, stage 3
+
+Size of `src/`: 41,521 bytes with gzip (limit 45,000). Names add about 2,000: `names.js` 1,643, the rest in `ecu.js` and `nightsky.js`.
+They need no request of their own: the text was in the tiles already.
+
+Do names blink? A name counts when it goes and comes back within 20 frames, well inside the screen. Desktop, Chromium.
+Pan: 120 frames, a loop of about 330 m to each side. Zoom: 240 frames, scale × 2.5 and ÷ 2.5.
+
+| Page | Names on the screen (pan) | Blinks, pan | Blinks, zoom |
+|---|---|---|---|
+| `index.html`, 1:10,000 | 67 | 0 | 0 |
+| `index.html`, 1:4,000 | 103 | 0 | 0 |
+| `same.html`, Sapporo | 67 | 0 | 0 |
+| `same.html`, Tallinn | 12 | 0 | 0 |
+
+The price: in a long zoom the map loses names on the way (from 67 to a mean of 29 at 1:10,000) and gets them back at the rest.
+`test/browser.mjs` checks both towns, on phone and desktop, with the clock set to 16 ms a frame. With the real clock of this machine
+and 2 device px per CSS px a frame took more than the 120 ms of a rest, and there 26 names of Sapporo came back during one zoom. Time per frame is not measured: this machine has no GPU.

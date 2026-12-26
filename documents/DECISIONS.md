@@ -63,9 +63,27 @@ Newest last. Each one says what and why.
     authalic, and has orders 1 to 14, so it shows today what the world map will do. The page needs that server. It has bvmap
     layers, so the table of the first demo is used for it (8). To mark the cells of the town the page asks `map.files`, which is
     inside the line of 21: a second reader would read the head of the file twice, and the API should not grow for one demo.
+25. **The limit is 45 KB with names.** hfu's later message kept "40 KB" and the order of the stages. That is read as the limit of stage 1;
+    the brief gives 45 KB for stage 3.
+26. **Every point of the `label` plane with a `name` is drawn**, whatever its class. nightsky gives `symbol` no text, but all names of the
+    Tallinn file are on `symbol`. One size (12 px) and one colour: ecu does not draw the symbols, so the text stands in the middle of its point.
+    Below rank 0.1 (house numbers) from 1:1,390, zoom 17 in nightsky.
+27. **When names touch**: the higher `rank`, then the one that is on the map already, then the first in the file. No rank counts as 0.3, as
+    elsewhere. The middle rule is there because the Sapporo file has no ranks at all (notes/mix-requests.md, 8).
+28. **Names do not blink.** A new name needs 6 px of air, one that stays needs 2. While the scale changes, names can only go, and new
+    ones come after the same 120 ms of rest as the cells (4). At a new order the old names stay until the new picture is complete. Without
+    the second rule 14 names came back within 20 frames in one slow zoom; with it none did.
+29. **The plates under the numbers, the buttons and the attribution are solid**, so that names pass under them. Keeping names away
+    from them would make names go and come at their edge.
+30. **`docs/bvmap.js` gives ranks to names by their code** (wards, stations, parts of town, the rest). It is the choice of that demo; ecu
+    knows nothing of it. Heights are left out there.
 
 ## Known limits
 
+- A name that is wider than the 64 px margin can come in at the edge of the screen when its cell does, and push out a name of lower rank.
+- On a device that needs more than 120 ms for a frame, every frame of a zoom is a rest, so names can come and go during it.
+- Two files that both draw a place (17) can both name it, if the names do not touch.
+- The browser picks the shapes of Han characters from the language of the page: set `lang` on it.
 - Dashes start again at each cell edge.
 - Half-transparent lines (tunnels, subways) overlap for 1 px at a cell edge.
 - A building that reaches more than 64 px into the screen from a cell outside it is cut until that cell is near.

@@ -162,6 +162,37 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	await page.locator(".ecu-note button >> nth=1").click();
 	await page.waitForFunction(() => maps.every((m) => m.view.scale === 200)); await settled(page);
 	assert.deepEqual((await towns()).map((t) => t.center.map((v) => v.toFixed(6))), t0.map((t) => t.center.map((v) => v.toFixed(6))), "only the scale is linked");
+	// names: some in both towns, level, and none that goes and comes back while the map moves
+	await page.evaluate(() => { for (const m of maps) m.on("draw", () => m === window.moving && window.drawn()); });
+	for (const i of [0, 1]) for (const kind of ["pan", "zoom"]) {
+		await page.evaluate((i) => maps[i].go({ scale: 5000 }), i); await settled(page);
+		const r = await page.evaluate(async ([i, kind]) => {
+			const m = maps[i], { center: [lon, lat] } = m.view, { clientWidth: w, clientHeight: h } = m.canvas, g = document.querySelectorAll(".ecu-names")[i].getContext("2d"), fill = g.fillText, N = 60;
+			let level = true, k = 0; const seen = new Map(), blinks = [];
+			g.fillText = (s, x, y) => {
+				const t = g.getTransform(), old = seen.get(s);
+				level &&= t.b === 0 && t.c === 0;
+				if (k - old > 1 && x > 60 && x < w - 60 && y > 30 && y < h - 30) blinks.push([s, old, k]);
+				seen.set(s, k); fill.call(g, s, x, y);
+			};
+			// 16 ms a frame: without a GPU a frame takes longer than ecu's rest of 120 ms, and at a rest new names may come
+			const t0 = performance.now();
+			performance.now = () => t0 + k * 16;
+			for (; k < N; k++) {
+				const a = Math.sin(k / N * 2 * Math.PI);
+				const drawn = new Promise((ok) => (window.drawn = ok));
+				window.moving = m;
+				m.go(kind === "pan" ? { center: [lon + 0.001 * a, lat + 0.0005 * a] } : { scale: 5000 * Math.exp(0.5 * a) });
+				await drawn;
+			}
+			delete g.fillText; delete window.moving; delete performance.now;
+			return { level, names: seen.size, blinks };
+		}, [i, kind]);
+		console.log(name, ["Sapporo", "Tallinn"][i], kind, `${r.names} names`);
+		assert.ok(r.level && r.names > 3, JSON.stringify(r));
+		assert.deepEqual(r.blinks, []);
+		await settled(page);
+	}
 	assert.deepEqual(noise, []);
 	await context.close();
 }
