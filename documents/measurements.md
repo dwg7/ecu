@@ -7,14 +7,14 @@ Size of `src/` with gzip -9, each file by itself, comments included (limit 40 KB
 | File | Bytes |
 |---|---|
 | `vendor/mlt.js` | 18,719 |
-| `ecu.js` | 4,814 |
+| `ecu.js` | 5,325 |
 | `view.js` | 2,408 |
-| `equat.js` | 2,387 |
+| `equat.js` | 2,632 |
 | `globe.js` | 2,364 |
-| `cell.js` | 2,230 |
-| `nightsky.js` | 1,891 |
+| `cell.js` | 2,647 |
+| `nightsky.js` | 1,751 |
 | `hpx.js` | 1,675 |
-| **Sum** | **36,488** |
+| **Sum** | **37,521** |
 
 First view of the Sapporo sample (`node test/browser.mjs`), Chromium 159, local server:
 
@@ -28,6 +28,15 @@ First view of the Sapporo sample (`node test/browser.mjs`), Chromium 159, local 
 | 1:1,000 | 7 | 2 | 23 | 21 | 6 | 45 |
 
 At 1:40,000 and 1:25,000 the sample has only 5 cells to give, so these rows say nothing about a full bundle.
+
+Two files on each other. The lower is orders 11 and 12 of the sample, the upper is orders 13 and 14 of 2 × 2 cells in the middle
+(`test/cut.js`). Desktop size. The first request of each file (16 kB) reads its head.
+
+| Scale | cells | lower: cells, requests, kB | upper: cells, requests, kB |
+|---|---|---|---|
+| 1:30,000 | 20 | 5, 6, 235 | 0, 1, 16 |
+| 1:10,000 | 26 | 22, 10, 225 | 4, 5, 124 |
+| 1:2,000 (inside the town) | 22 | 0, 1, 16 | 22, 13, 98 |
 
 **Times are not measured yet.** This machine has no GPU. WebGL ran in software, and a first view took 0.1 to 0.6 s on the phone
 size and 0.8 to 2.8 s on the desktop size at 2 device px per CSS px. Real devices will differ. Nobody has tried ecu on a

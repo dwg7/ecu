@@ -22,7 +22,7 @@ import { fromHash, toHash } from "./hash.js";
 const show = (e) => { document.getElementById("error").textContent = e.message; };
 const start = { scale: 10000, center: [141.3508, 43.0687] };
 try {
-	const map = await Ecu.open(document.getElementById("map"), "data/sapporo.equat", { ...start, ...fromHash(location.hash), yozora });
+	const map = await Ecu.open(document.getElementById("map"), ["data/sapporo.equat"], { ...start, ...fromHash(location.hash), yozora });
 	map.on("settle", () => history.replaceState(null, "", toHash(map.view)));
 	map.on("error", (e) => console.warn(e.message));
 	addEventListener("hashchange", () => { const v = fromHash(location.hash); if (v) map.go(v); });

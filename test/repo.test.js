@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { STACK, keyOf } from "../src/nightsky.js";
+import { BASE, STACK, keyOf } from "../src/nightsky.js";
 import { fromHash, toHash } from "../docs/hash.js";
 
 const src = new URL("../src/", import.meta.url), docs = new URL("../docs/ecu/", import.meta.url);
@@ -26,9 +26,9 @@ test("features find their place in the style", () => {
 	assert.equal(of("transport", "road", { state: "bridge", level: 5 }), "road2");
 	assert.equal(of("transport", "rail", { state: "underground", level: 1 }), "subway1");
 	assert.equal(of("building", "building-part", {}, 2), "building0");
-	assert.equal(of("label", "text", {}), null);
-	assert.equal(of("label", "text", {}, 0), null);
-	for (const k of ["road0", "road2", "subway1", "building0", of("works", "structure", {}, 2), of("works", "structure"), of("boundary", "admin-boundary"), of("zone", "water", {}, 2), of("stream", "coastline")]) assert.ok(keys.has(k), k);
+	assert.equal(of("zone", "landcover", {}, 2), "landcover");
+	for (const [plane, c, type] of [["label", "text", 0], ["label", "text", 1], ["contour", "contour", 1], ["works", "structure", 2], ["zone", "settlement", 2], ["zone", "land", 1]]) assert.equal(of(plane, c, {}, type), null);
+	for (const k of ["road0", "road2", "subway1", "building0", ...BASE, of("boundary", "admin-boundary"), of("stream", "river-centerline"), of("transport", "road-edge"), of("transport", "rail-track")]) assert.ok(keys.has(k), k);
 });
 
 test("the address keeps the view", () => {

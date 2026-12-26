@@ -1,7 +1,7 @@
 # ecu
 
-ecu draws one [`.equat`](https://github.com/hfu/equat) file on a WebGL2 globe. EqualTiles cells go straight onto the
-ellipsoid. Nothing is moved to Web Mercator.
+ecu draws [`.equat`](https://github.com/hfu/equat) files on a WebGL2 globe, one over the other. EqualTiles cells go
+straight onto the ellipsoid. Nothing is moved to Web Mercator.
 
 It aims to be light like a built-in part, and to work the same way everywhere: at one scale, a cell covers the
 same area of ground in Sapporo and in Tallinn.
@@ -16,22 +16,25 @@ Copy `src/` to your site. It is plain ES modules: no build, no packages.
 <canvas id="map" style="width: 100%; height: 400px"></canvas>
 <script type="module">
 import { Ecu } from "./ecu/ecu.js";
-const map = await Ecu.open(document.getElementById("map"), "town.equat", { scale: 25000, center: [141.3508, 43.0687] });
+const map = await Ecu.open(document.getElementById("map"), ["world.equat", "town.equat"], { scale: 25000, center: [141.3508, 43.0687] });
 </script>
 ```
+
+Give as many files as you like: the first is at the bottom, the last on top. Where the ground, water and green areas of a
+file leave no gap, ecu does not read the files under it. If one file cannot be drawn, `open` fails and says which and why.
 
 | | |
 |---|---|
 | `map.view` | `{ scale, center }`. The scale is 1:n at the middle of the screen, with one CSS px = 0.28 mm |
 | `map.go({ scale, center })` | Move. Leave one out to keep it |
-| `map.stats` | `{ cells, requests, bytes, settledMs }`. `settledMs` is `null` until the picture is complete |
+| `map.stats` | `{ cells, requests, bytes, settledMs, files }`. `settledMs` is `null` until the picture is complete. `files` has `{ name, cells, requests, bytes }` for each file, bottom first |
 | `map.on("settle", fn)` | The picture is complete. `fn` gets the stats |
 | `map.on("error", fn)` | A tile could not be read. ecu tries again at the next move |
 | `map.close()` | Stop and free the memory |
 
-The same numbers and the bundle's attribution are always on the map.
+The same numbers and the attribution of every open file are always on the map.
 
-The bundle's layers must follow the [yozora schema](https://github.com/dwg7/mix/blob/main/schema/yozora.md). For other
+The layers of every file must follow the [yozora schema](https://github.com/dwg7/mix/blob/main/schema/yozora.md). For other
 data, pass `yozora(layer, properties, type)`: it returns yozora properties, or `null` to leave the feature out.
 [docs/bvmap.js](docs/bvmap.js) is an example.
 
@@ -41,10 +44,11 @@ The server must support HTTP Range requests (GitHub Pages does).
 
 ecu does few things, on purpose.
 
-- Input: one `.equat` file, vector, MLT, authalic latitude, WGS84 or GRS80. Not the form with 12 PMTiles files, not MVT,
+- Input: `.equat` files, vector, MLT, authalic latitude, WGS84 or GRS80. Not the form with 12 PMTiles files, not MVT,
   images or elevation, not geodetic bundles. It refuses those and says why.
 - View: straight down, north up. No tilt, no rotation, no zoom levels, no Mercator.
-- Style: nightsky only. No MapLibre styles.
+- Style: one, with ground, water, green, roads, rails, buildings and boundaries, in the colours of nightsky. No MapLibre
+  styles, no choice.
 - No labels yet.
 
 ## Try and test

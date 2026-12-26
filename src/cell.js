@@ -5,7 +5,7 @@
 // MLT bytes -> features sorted by style, and the painter that draws them on one cell's canvas.
 
 import { decodeTile } from "./vendor/mlt.js";
-import { STACK, keyOf } from "./nightsky.js";
+import { BASE, STACK, keyOf } from "./nightsky.js";
 
 const AREA = new Set(STACK.filter((s) => !s.width).map((s) => s.key));
 
@@ -52,15 +52,32 @@ function border(a) {
 	return out;
 }
 
+/** Is the cell inside the areas of the ground on this tile, with no gap? Looks at 16 × 16 points. */
+export function covers(tile, cell) {
+	const S = 16, n = 2 ** (cell.order - tile.order), x0 = cell.ix / n - tile.ix, y0 = cell.iy / n - tile.iy, hit = new Uint8Array(S * S);
+	for (const key of BASE) for (const f of [...(tile.features[key]?.values() ?? [])].flat()) for (let r = 0; r < S; r++) {
+		const y = y0 + (r + 0.5) / S / n, xs = [];
+		if (y < f.box[1] || y > f.box[3] || f.box[2] < x0 || f.box[0] > x0 + 1 / n) continue;
+		for (const a of f.parts) for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) {
+			if ((a[i + 1] > y) !== (a[j + 1] > y)) xs.push(a[i] + (a[j] - a[i]) * (y - a[i + 1]) / (a[j + 1] - a[i + 1]));
+		}
+		for (let q = 0; q < S; q++) { const x = x0 + (q + 0.5) / S / n; if (xs.filter((v) => v < x).length % 2) hit[r * S + q] = 1; }
+	}
+	return hit.every(Boolean);
+}
+
 /** Paint one cell. g: 2D context of an N × N canvas. row 0 is y = 0.
- *  tiles: [{ order, ix, iy, features }], the cell's own tile and its neighbours.
+ *  stacks: one list of tiles [{ order, ix, iy, features }] per bundle, bottom first: the cell's own tile and its neighbours.
  *  pen: [a, b, c, d], the matrix from screen px to canvas px. It keeps a round pen round on the screen,
  *  because a HEALPix cell is not a square there. */
-export function paint(g, N, cell, tiles, pen, scale, ground) {
+export function paint(g, N, cell, stacks, pen, scale, ground) {
 	g.setTransform(1, 0, 0, 1, 0, 0);
 	g.fillStyle = ground; g.fillRect(0, 0, N, N);
 	g.lineJoin = "round"; g.lineCap = "butt";
 	const over = Math.hypot(pen[0], pen[1]), far = 32 * Math.max(over, Math.hypot(pen[2], pen[3]));
+	for (const tiles of stacks) one(g, N, cell, tiles, pen, scale, over, far);
+}
+function one(g, N, cell, tiles, pen, scale, over, far) {
 	const from = tiles.map((t) => { const n = 2 ** (cell.order - t.order); return { t, s: n * N, x: (t.ix * n - cell.ix) * N, y: (t.iy * n - cell.iy) * N }; });
 	const near = (m, f) => f.box[0] * m.s + m.x < N + far && f.box[2] * m.s + m.x > -far && f.box[1] * m.s + m.y < N + far && f.box[3] * m.s + m.y > -far;
 

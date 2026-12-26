@@ -1,5 +1,6 @@
-// The nightsky style for the yozora schema, as plain functions. CC0-1.0.
-// Rewritten from dwg7/mix styles/yozora-nightsky.json (commit c522b81, CC0-1.0). Lines and areas only.
+// The one style of ecu: ground, water, green, roads, rails, buildings, boundaries. CC0-1.0.
+// Colours and widths are from nightsky, dwg7/mix styles/yozora-nightsky.json (commit c522b81, CC0-1.0).
+// The other layers of nightsky are left out on purpose (documents/DECISIONS.md, 15).
 //
 // Zoom became scale. An order k cell is a 512 px tile at zoom k + 2 in the source style, so
 // zoom 12, 16 and 20 are the scales 1:44,400, 1:2,780 and 1:173 at every latitude.
@@ -27,8 +28,6 @@ const fill = (key, color) => ({ key, color });
 /** dash is in line widths; from is the coarsest scale that shows the line */
 const line = (key, color, width, dash, from = Infinity) => ({ key, color, width, dash, from });
 
-// The source style starts road edges at zoom 17 and rail tracks at 16. Here both start at 1:5,550, where the
-// order 14 cells begin: bvmap has edges and tracks there in place of the centre lines (documents/DECISIONS.md, 7).
 const LINE = "rgb(161,167,161)", FAINT = "rgba(161,167,161,0.5)", DARK = "rgb(47,58,48)";
 const level = (n) => [
 	line("tunnel" + n, FAINT, way(1), [2, 2]),
@@ -36,54 +35,35 @@ const level = (n) => [
 	line("road" + n, DARK, way(1)),
 	line("subway" + n, FAINT, way(0.64), [3, 2]),
 	line("rail" + n, LINE, way(0.64)),
+	// The source style starts rail tracks at zoom 16 and road edges at 17. Here both start at 1:5,550, where the
+	// order 14 cells begin: bvmap has them there in place of the centre lines (documents/DECISIONS.md, 7).
+	...(n ? [] : [line("rail-track", LINE, px(1), null, zoom(15)), line("road-edge", "rgb(150,157,151)", px(1), null, zoom(15))]),
+	{ key: "building" + n, color: "rgb(61,72,62)" },
 ];
-const building = (n) => fill("building" + n, "rgb(61,72,62)");
 
-/** Bottom to top: the planes of yozora, then level by level for roads, rails and buildings */
+/** Bottom to top: the planes of yozora, then level by level for roads, rails and buildings. No width: an area. */
 export const STACK = [
-	fill("land", DARK),
-	fill("water", "rgb(30,40,43)"),
-	fill("landcover", "rgb(54,67,55)"),
-	fill("settlement", "rgb(56,63,58)"),
-	line("landform-line", "rgb(116,124,117)", px(0.8)),
-	line("contour", "rgb(110,118,110)", px(0.7)),
-	line("depth-contour", "rgb(110,118,110)", px(0.7)),
+	{ key: "land", color: DARK },
+	{ key: "water", color: "rgb(30,40,43)" },
+	{ key: "landcover", color: "rgb(54,67,55)" },
 	line("river-centerline", "rgb(81,90,82)", px(1)),
-	line("waterline", "rgb(169,175,170)", px(1)),
-	line("water-line-annotation", "rgb(169,175,170)", px(0.8)),
-	line("coastline", LINE, px(1)),
 	line("boundary", "rgb(203,208,203)", (rank) => lerp(rank, [[0.4, 0.8], [0.9, 2]])),
-	...level(0),
-	line("rail-track", LINE, px(1), null, zoom(15)),
-	line("ferry", "rgb(169,175,170)", way(0.5), [4, 3]),
-	line("road-edge", "rgb(150,157,151)", px(1), null, zoom(15)),
-	line("road-component", "rgb(150,157,151)", px(0.8), null, zoom(17)),
-	building(0),
-	...level(1), building(1),
-	...level(2), building(2),
-	fill("structure-area", "rgb(116,124,116)"),
-	line("structure-line", "rgb(116,124,116)", px(1.5)),
-	line("power-line", "rgb(150,157,151)", px(0.6), [4, 3]),
-	line("zone-outline", "rgb(117,125,118)", px(0.8)),
+	...level(0), ...level(1), ...level(2),
 ];
+/** The areas that make a place fully covered */
+export const BASE = ["land", "water", "landcover"];
+/** The planes of yozora. A bundle with none of them is not yozora. */
+export const PLANES = ["zone", "contour", "stream", "boundary", "transport", "building", "works", "zone-outline", "label"];
 
-const PLAIN = {
-	contour: ["landform-line", "contour", "depth-contour"],
-	stream: ["river-centerline", "waterline", "water-line-annotation", "coastline"],
-	transport: ["rail-track", "ferry", "road-edge", "road-component"],
-	works: ["power-line"],
-};
+const ROAD = { tunnel: "tunnel", surface: "road", bridge: "road" }, RAIL = { tunnel: "subway", underground: "subway", surface: "rail", bridge: "rail" };
 /** The STACK key of a yozora feature, or null when the style does not draw it. type: 0 point, 1 line, 2 area. */
-export function keyOf(p, type) {
-	const { plane, class: c, state } = p, n = Math.min(2, p.level ?? 0);
+export function keyOf({ plane, class: c, state, level = 0 }, type) {
+	const n = Math.min(2, level);
 	if (type === 0 || n < 0) return null;
-	switch (plane) {
-		case "zone": return type === 2 && ["land", "water", "landcover", "settlement"].includes(c) ? c : null;
-		case "building": return type === 2 ? "building" + n : null;
-		case "boundary": case "zone-outline": return plane;
-	}
-	if (c === "road") return { tunnel: "tunnel", surface: "road", bridge: "road" }[state]?.concat(n) ?? null;
-	if (c === "rail") return { tunnel: "subway", underground: "subway", surface: "rail", bridge: "rail" }[state]?.concat(n) ?? null;
-	if (plane === "works" && c === "structure") return type === 2 ? "structure-area" : "structure-line";
-	return PLAIN[plane]?.includes(c) ? c : null;
+	if (plane === "zone") return type === 2 && BASE.includes(c) ? c : null;
+	if (plane === "building") return type === 2 ? "building" + n : null;
+	if (plane === "boundary") return "boundary";
+	if (c === "road") return ROAD[state]?.concat(n) ?? null;
+	if (c === "rail") return RAIL[state]?.concat(n) ?? null;
+	return ["river-centerline", "rail-track", "road-edge"].includes(c) ? c : null;
 }

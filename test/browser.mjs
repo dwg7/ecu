@@ -2,13 +2,23 @@
 // Usage: node test/browser.mjs [folder for screenshots]   (needs Playwright)
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdirSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pair } from "./cut.js";
 import { serve } from "../tools/serve.js";
 
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 const out = process.argv[2] ?? "/tmp/ecu-shots";
 mkdirSync(out, { recursive: true });
-const server = await serve(new URL("../docs", import.meta.url).pathname), base = `http://127.0.0.1:${server.address().port}/`;
+// a copy of docs/ with two more files: a wide map, and a town to lay over it
+const site = mkdtempSync(join(tmpdir(), "ecu-site-"));
+cpSync(new URL("../docs", import.meta.url), site, { recursive: true });
+const two = pair(readFileSync(join(site, "data/sapporo.equat")));
+for (const name of ["wide", "town"]) writeFileSync(join(site, "data", name + ".equat"), two[name]);
+const page0 = readFileSync(join(site, "index.html"), "utf8");
+writeFileSync(join(site, "two.html"), page0.replace('["data/sapporo.equat"]', '["data/wide.equat", "data/town.equat"]'));
+const server = await serve(site), base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const settled = (page) => page.waitForFunction(() => window.map && map.stats.settledMs !== null, null, { timeout: 20000 });
 /** Wheel, then wait for the view to change and settle */
@@ -69,10 +79,25 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	await page.screenshot({ path: `${out}/${name}-restored.png` });
 
 	assert.match(await page.locator(".ecu-note").textContent(), /1:10,000 · \d+ cells · \d+ requests · .*国土地理院/);
+	// two files
+	for (const [scale, on] of [[10000, "both"], [2000, "town"], [30000, "wide"]]) {
+		await page.goto(`${base}two.html?${scale}#S${scale}/${two.center[1].toFixed(5)}/${two.center[0].toFixed(5)}`); await settled(page);
+		const s = await state(page), [wide, town] = s.files;
+		console.log(name, `two files 1:${scale}`, JSON.stringify({ cells: s.cells, requests: s.requests, bytes: s.bytes, files: s.files }));
+		await page.screenshot({ path: `${out}/${name}-two-${scale}.png` });
+		assert.deepEqual([wide.name, town.name, s.requests, s.bytes], ["wide.equat", "town.equat", wide.requests + town.requests, wide.bytes + town.bytes]);
+		const text = await page.locator(".ecu-note").innerText();
+		assert.match(text, /town\.equat · \d+ cells[^]*wide\.equat · \d+ cells[^]*Wide map \(test\)[^]*国土地理院/);
+		if (on === "both") assert.ok(wide.cells > 0 && town.cells > 0 && wide.requests > 1);
+		if (on === "town") assert.deepEqual([wide.cells, wide.requests], [0, 1], "nothing is read under the town, only the file's head");
+		if (on === "wide") assert.deepEqual([town.cells, town.requests], [0, 1]);
+	}
+	await page.goto(`${base}#S10000/43.0687/141.3508`); await settled(page);
+
 	await page.evaluate(() => map.close());
 	assert.equal(await page.locator(".ecu-note").count(), 0);
 	assert.deepEqual(noise, []);
 	await context.close();
 }
-await browser.close(); server.close();
+await browser.close(); server.close(); rmSync(site, { recursive: true });
 console.log("ok, screenshots in " + out);

@@ -4,24 +4,31 @@
 // Format: https://github.com/hfu/equat/blob/main/documents/SPEC.md
 
 import { interleave } from "./hpx.js";
+import { PLANES } from "./nightsky.js";
 
 const HEAD = 16384, GZIP = 2, MLT = 6;
 const fail = (why) => { throw new Error("ecu: " + why); };
+
+const nameOf = (url) => String(url).split(/[?#]/)[0].split("/").pop() || String(url);
 
 export class Equat {
 	requests = 0;
 	bytes = 0;
 	#leaves = new Map();
 
-	static async open(url) {
+	/** any: do not ask for the layers of the yozora schema */
+	static async open(url, any) {
+		try { return await Equat.#open(url, any); } catch (e) { throw new Error(`${e.message} (${nameOf(url)})`, { cause: e }); }
+	}
+	static async #open(url, any) {
 		if (/(\/|\.json|\.pmtiles)$/i.test(String(url).split(/[?#]/)[0])) fail("this looks like a bundle of 12 PMTiles files or its catalog. ecu opens one .equat file. Pack the bundle with `equat pack` first.");
 		const e = new Equat();
-		e.url = String(url);
-		await e.#init();
+		e.url = String(url); e.name = nameOf(url);
+		await e.#init(any);
 		return e;
 	}
 
-	async #init() {
+	async #init(any) {
 		const b = (this.head = await this.#range(0, HEAD, true));
 		if (String.fromCharCode(...b.subarray(0, 7)) === "PMTiles") fail("this is a PMTiles file. ecu opens one .equat file.");
 		if (b.length < 144 || String.fromCharCode(...b.subarray(0, 7)) !== "equat\0\0") fail("this is not an .equat file.");
@@ -37,6 +44,8 @@ export class Equat {
 		if (meta.lat !== "authalic") fail(`this bundle is on the ${meta.lat ?? "geodetic"} latitude, so it would be drawn up to 14 km off. ecu draws authalic bundles only. Bake it again on the authalic latitude.`);
 		if (!["WGS84", "GRS80"].includes(String(meta.ellipsoid ?? "WGS84").toUpperCase())) fail(`the ellipsoid "${meta.ellipsoid}" is not WGS84 or GRS80.`);
 		if (b[0x63] !== MLT) fail(`the tiles are ${b[0x63] === 1 ? "MVT" : "not MLT"}. ecu reads MLT only. Bake the bundle again as MLT.`);
+		const layers = meta.layers ?? meta.vector_layers?.map((l) => l.id);
+		if (!any && layers && !layers.some((l) => PLANES.includes(l))) fail(`the layers (${layers.slice(0, 3).join(", ")}, …) are not in the yozora schema.`);
 		this.attribution = String(meta.attribution ?? meta.source ?? "");
 		this.root = directory(await unzip(await this.#range(u64(8), u64(16)), this.zip));
 	}
@@ -46,7 +55,7 @@ export class Equat {
 		this.requests++;
 		// Chromium makes Range requests to one URL wait for each other behind its HTTP cache, so do not use that cache
 		const r = await fetch(this.url, { headers: { Range: `bytes=${offset}-${offset + length - 1}` }, cache: "no-store" });
-		if (r.status !== 206) { r.body?.cancel(); fail(r.ok ? "this server does not support HTTP Range requests." : `HTTP ${r.status} for ${this.url}`); }
+		if (r.status !== 206) { r.body?.cancel(); fail(r.ok ? "this server does not support HTTP Range requests." : `HTTP ${r.status}`); }
 		const etag = r.headers.get("etag");
 		if (first) this.etag = etag; else if (etag !== this.etag) { r.body?.cancel(); fail("the file changed while it was open. Load the page again."); }
 		const b = new Uint8Array(await r.arrayBuffer());
