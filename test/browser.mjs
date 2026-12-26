@@ -156,6 +156,8 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	for (const [i, scale, want] of [[0, 3000, 3000], [1, 7000, 7000], [1, 20000, 11102.85], [0, 1, 173.48]]) {   // the last two: as far as both files go
 		await page.evaluate(([i, scale]) => maps[i].go({ scale }), [i, scale]);
 		await page.waitForFunction((v) => maps.every((m) => Math.abs(m.view.scale - v) < 0.01), want); await settled(page);
+		// the numbers are of this view, also on the map that had to come back
+		assert.ok(await page.evaluate(() => maps.every((m) => m.canvas.parentElement.querySelector(".top").textContent.includes(`N${m.stats.cells} cells`))));
 	}
 	await page.locator(".ecu-note button >> nth=1").click();
 	await page.waitForFunction(() => maps.every((m) => m.view.scale === 200)); await settled(page);

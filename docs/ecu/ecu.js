@@ -111,12 +111,12 @@ export class Ecu {
 		trim(this.#cells, 400, this.#count);
 		trim(this.#paints, on.length + 40, this.#count, (p) => this.globe.drop(p.tex));
 		if (resting) { clearTimeout(this.#timer); this.#timer = setTimeout(() => this.#draw(), REST); }
-		this.#emit("draw");
 		if (!waiting && !resting && !this.#loading && this.#settled === null) {
 			this.#settled = Math.round(performance.now() - this.#start);
 			this.#emit("settle", this.stats);
 		}
 		this.#gauge(cells.filter((c) => !this.#cells.get(c.key)?.done).length);
+		this.#emit("draw");   // last: the page may call go() here
 	}
 
 	/** Read what a cell needs, from the top file down. Under a tile that covers the whole cell nothing is read. */

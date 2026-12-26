@@ -56,7 +56,7 @@ Newest last. Each one says what and why.
     That page keeps its place in `?place=`, not in a hash, so a hash inside ecu would only be in its way.
 22. **One new event, `"draw"`**, for what a page lays over or beside a map (21): in the demos the link between two scales and the cell
     lines (`docs/cells.js`). Without it a page must look at `map.view` 60 times a second, also at rest. `go` with
-    a new scale now waits for a rest before it paints again, as the hand does, so a linked map is as smooth as the first. Both: 84 bytes.
+    a new scale now waits for a rest before it paints again, as the hand does, so a linked map is as smooth as the first. Both: 108 bytes.
 23. **The town files in `docs/data/` are MLT copies of the MVT files of mix**, cell by cell (`tools/to-mlt.js`). ecu gets no MVT
     decoder. The copies go away when mix publishes MLT.
 24. **`stack.html` lays Sapporo over mix's map of Japan** (`bvmap-japan-1.equat`, 29 GB, on data.source.coop). It is MLT and

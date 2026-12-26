@@ -33,7 +33,6 @@ try {
 	map.on("error", (e) => console.warn(e.message));
 	addEventListener("hashchange", () => { const v = fromHash(location.hash); if (v) map.go(v); });
 
-
 	// lines around the cells that the town file has
 	const town = map.files[1], k = town.minOrder, has = new Set();
 	const around = select(camera({ scale: 20000, lon: start.center[0], lat: start.center[1] }, 1000, 1000), k);

@@ -111,4 +111,4 @@ Inside the town nothing of Japan is read but the head of its file. At the rim bo
 Times are still not measured: this machine has no GPU. hfu opened the first demo on a device of their own on 2026-12-26 and said it
 works and starts fast. That is an impression, not a number.
 
-Size of `src/`: 39,454 bytes with gzip (limit 40,000).
+Size of `src/`: 39,478 bytes with gzip (limit 40,000).
