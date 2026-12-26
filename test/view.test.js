@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CELL, PX, camera, orderFor, outline, pick, roundScale, scaleRange, select, toScreen } from "../src/view.js";
+import { CELL, PX, camera, glide, orderFor, outline, pick, roundScale, scaleRange, select, toScreen } from "../src/view.js";
 import { turn } from "../src/dial.js";
 import { SIDE0, ecef, lonLatToFace } from "../src/hpx.js";
 
@@ -51,6 +51,15 @@ test("cells on the screen are marked, the margin is not", () => {
 
 test("the nearest round scale is 1, 2, 2.5 or 5 times a power of ten", () => {
 	for (const [s, r] of [[25000, 25000], [23456, 25000], [22000, 20000], [36000, 50000], [35000, 25000], [8000, 10000], [174, 200], [1000, 1000]]) assert.equal(roundScale(s), r);
+});
+
+test("a flick glides as in MapLibre, and a hand that rests does not", () => {
+	const moves = (px, n = 10) => Array.from({ length: n }, (_, i) => [i * 10, i * px, 0]);   // px each 10 ms
+	const g = glide(moves(10), 90);   // 1,000 px/s: 300 px/s goes on, and stops in 0.4 s
+	near(g.x, 60, 1e-9); near(g.ms, 400, 1e-9); assert.equal(g.y, 0);
+	near(glide(moves(-500), 90).x, -(1400 ** 2) / 1500, 1e-6);   // never faster than 1,400 px/s
+	assert.ok(glide(moves(10), 140).x < 60 / 2, "a short rest makes it slower");
+	for (const [track, now] of [[moves(10), 300], [[], 0], [[[0, 5, 5]], 9], [[[0, 5, 5], [9, 5, 5]], 9]]) assert.equal(glide(track, now), null);
 });
 
 test("the needle goes from rest to full scale, and stops there", () => {

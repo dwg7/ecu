@@ -77,6 +77,15 @@ Newest last. Each one says what and why.
     from them would make names go and come at their edge.
 30. **`docs/bvmap.js` gives ranks to names by their code** (wards, stations, parts of town, the rest). It is the choice of that demo; ecu
     knows nothing of it. Heights are left out there.
+31. **A thin road is one line** (hfu, 2026-12-26: the double lines looked clumsy at small scales). nightsky puts 1.6 px of edge around every
+    road, so a street of 0.7 px became two lines. Now a road up to 3 px wide is one line, and from 3 to 5 px it opens into two edges, so no
+    step shows. Coarser than 1:21,000 every road is one line. The colour is darker than nightsky's: roads and rails would look alike
+    without it. Tunnels, rails and the road edges of the data (7) are as before.
+32. **A pan glides on** (hfu, 2026-12-26), with the numbers of MapLibre GL JS: the speed of the last 60 ms times 0.3, at most 1,400 px/s,
+    slowed by 750 px/s². The curve is a cubic, close to its Bézier. A touch, the wheel or `go` stops it. No glide after a pinch, after a rest of
+    the hand, or where the device asks for less motion. It runs inside the draw loop: no timer, and nothing at the end.
+33. **`"settle"` waits for the hand and the glide.** Before, it fired at every frame of a pan (30 times in a drag of 30 steps), and the demo wrote
+    the address each time. Safari refuses too many of those writes. `settledMs` counts from the release.
 
 ## Known limits
 

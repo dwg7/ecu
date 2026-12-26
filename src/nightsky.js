@@ -21,17 +21,21 @@ const lerp = (x, stops) => {
 const P = Math.log2(1.6);
 const grow = (scale) => lerp((zoom(12) / scale) ** P, [[1, 0.35], [(zoom(12) / zoom(16)) ** P, 1], [(zoom(12) / zoom(20)) ** P, 8]]);
 const byRank = (rank) => lerp(rank, [[0.1, 1], [0.5, 3], [0.9, 6], [1, 7]]);
-const way = (times, plus = 0) => (rank, scale) => byRank(rank) * grow(scale) * times + plus;
+const way = (times) => (rank, scale) => byRank(rank) * grow(scale) * times;
+/** A road is one line while it is thin. From 3 to 5 px wide it opens into two edges (documents/DECISIONS.md, 31). */
+const open = (w) => lerp(w, [[3, 0], [5, 1]]);
+const edges = (rank, scale) => { const w = way(1)(rank, scale); return w + 1.6 * open(w); };
+const inside = (rank, scale) => { const w = way(1)(rank, scale); return w * open(w); };
 const px = (w) => () => w;
 
-/** dash is in line widths; from is the coarsest scale that shows the line */
+/** width 0 draws nothing; dash is in line widths; from is the coarsest scale that shows the line */
 const line = (key, color, width, dash, from = Infinity) => ({ key, color, width, dash, from });
 
-const LINE = "rgb(161,167,161)", FAINT = "rgba(161,167,161,0.5)", DARK = "rgb(47,58,48)";
+const LINE = "rgb(161,167,161)", ROAD_LINE = "rgb(122,130,123)", FAINT = "rgba(161,167,161,0.5)", DARK = "rgb(47,58,48)";
 const level = (n) => [
 	line("tunnel" + n, FAINT, way(1), [2, 2]),
-	line("road" + n, LINE, way(1, 1.6)),
-	line("road" + n, DARK, way(1)),
+	line("road" + n, ROAD_LINE, edges),
+	line("road" + n, DARK, inside),
 	line("subway" + n, FAINT, way(0.64), [3, 2]),
 	line("rail" + n, LINE, way(0.64)),
 	// The source style starts rail tracks at zoom 16 and road edges at 17. Here both start at 1:5,550, where the
