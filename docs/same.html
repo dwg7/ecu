@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ecu: the same everywhere</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page.css">
+<body>
+<section><canvas id="sapporo" role="img" aria-label="Map of Sapporo"></canvas><canvas class="cells"></canvas><div class="top">Sapporo, 43° N<br><span></span></div></section>
+<section><canvas id="tallinn" role="img" aria-label="Map of Tallinn"></canvas><canvas class="cells"></canvas><div class="top">Tallinn, 59° N<br><span></span></div></section>
+<p id="error" role="alert"></p>
+<script type="module">
+import { Ecu } from "./ecu/ecu.js";
+import { SIDE0 } from "./ecu/hpx.js";
+import { orderFor } from "./ecu/view.js";
+import { drawCells } from "./cells.js";
+
+const TOWNS = [["sapporo", "bvmap-sapporo-6", [141.3556, 43.0619]], ["tallinn", "etak-tallinn-3", [24.746, 59.4375]]];
+let scale = 5000;   // of both
+try {
+	const maps = await Promise.all(TOWNS.map(([id, file, center]) => Ecu.open(document.getElementById(id), [`data/${file}.equat`], { scale, center })));
+	const follow = (map) => {
+		if (map.view.scale !== scale) {
+			// this map leads. When the other cannot go as far, this one comes back to it.
+			for (const m of maps) if (m !== map) { m.go({ scale: map.view.scale }); scale = m.view.scale; }
+			if (map.view.scale !== scale) map.go({ scale });
+		}
+		drawCells(map, map.canvas.parentElement.querySelector(".cells"), () => "rgba(230,170,80,0.55)");
+	};
+	const count = (map) => {
+		const { cells, requests, bytes } = map.stats, km2 = (SIDE0 / 1000 / 2 ** orderFor(map.view.scale)) ** 2;
+		map.canvas.parentElement.querySelector(".top span").textContent = `${cells} cells of ${km2.toPrecision(2)} km² · ${requests} requests · ${Math.round(bytes / 1000)} kB`;
+	};
+	for (const m of maps) {
+		m.on("draw", () => follow(m)).on("settle", () => count(m)).on("error", (e) => console.warn(e.message));
+		follow(m); count(m);
+	}
+	window.maps = maps;   // for the console
+} catch (e) { document.getElementById("error").textContent = e.message; }
+</script>
+</body>
+</html>

@@ -20,7 +20,7 @@ const page0 = readFileSync(join(site, "index.html"), "utf8");
 writeFileSync(join(site, "two.html"), page0.replace('["data/sapporo.equat"]', '["data/wide.equat", "data/town.equat"]'));
 const server = await serve(site), base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-const settled = (page) => page.waitForFunction(() => window.map && map.stats.settledMs !== null, null, { timeout: 20000 });
+const settled = (page) => page.waitForFunction(() => [window.maps ?? window.map].flat().every((m) => m?.stats && m.stats.settledMs !== null), null, { timeout: 20000 });
 /** Wheel, then wait for the view to change and settle */
 async function wheel(page, dy) {
 	const old = await page.evaluate(() => map.view.scale);
@@ -142,6 +142,24 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 
 	await page.evaluate(() => map.close());
 	assert.equal(await page.locator(".ecu-note").count(), 0);
+
+	// two towns, one scale
+	const towns = () => page.evaluate(() => maps.map((m) => ({ ...m.view, ...m.stats })));
+	await page.goto(base + "same.html"); await settled(page);
+	await page.screenshot({ path: `${out}/${name}-same.png` });
+	const t0 = await towns();
+	assert.deepEqual(t0.map((t) => t.scale), [5000, 5000]);
+	assert.ok(t0.every((t) => t.files[0].cells === t.cells), "the files fill both screens");
+	for (const text of await page.locator(".top").allInnerTexts()) assert.match(text, /[1-9]\d* cells of 0\.16 km² · [1-9]\d* requests · [1-9]\d* kB/);
+	const still = await page.evaluate(async () => { let n = 0; for (const m of maps) m.on("draw", () => n++); await new Promise((ok) => setTimeout(ok, 300)); return n; });
+	assert.equal(still, 0, "nothing is drawn while nothing moves");
+	for (const [i, scale, want] of [[0, 3000, 3000], [1, 7000, 7000], [1, 20000, 11102.85], [0, 1, 173.48]]) {   // the last two: as far as both files go
+		await page.evaluate(([i, scale]) => maps[i].go({ scale }), [i, scale]);
+		await page.waitForFunction((v) => maps.every((m) => Math.abs(m.view.scale - v) < 0.01), want); await settled(page);
+	}
+	await page.locator(".ecu-note button >> nth=1").click();
+	await page.waitForFunction(() => maps.every((m) => m.view.scale === 200)); await settled(page);
+	assert.deepEqual((await towns()).map((t) => t.center.map((v) => v.toFixed(6))), t0.map((t) => t.center.map((v) => v.toFixed(6))), "only the scale is linked");
 	assert.deepEqual(noise, []);
 	await context.close();
 }

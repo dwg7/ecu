@@ -44,3 +44,71 @@ real phone yet.
 
 Seams: looked at the corners of cells at 1:10,000 and 1:4,000, enlarged 4 times. No gaps and no double lines were seen.
 What remains is under "Known limits" in [DECISIONS.md](DECISIONS.md).
+
+## 2026-12-26, stage 2
+
+### Cells on the screen, by latitude
+
+`test/same.test.js`, on every `npm test`: 24 longitudes × 24 scales from 1:3,000 to 1:24,000 at each latitude. No network, no
+drawing. Mean, and in brackets the least and the most:
+
+| Latitude | Phone 390 × 664 | Desktop 1440 × 900 |
+|---|---|---|
+| 0° | 7.5 (4 to 10) | 20.8 (12 to 33) |
+| 5° | 7.4 (4 to 11) | 20.8 (10 to 38) |
+| 10° | 7.3 (4 to 11) | 20.9 (11 to 38) |
+| 15° | 7.4 (4 to 13) | 20.9 (10 to 38) |
+| 20° | 7.3 (4 to 13) | 21.1 (11 to 35) |
+| 25° | 7.3 (4 to 12) | 21.2 (11 to 38) |
+| 30° | 7.2 (4 to 13) | 21.1 (11 to 38) |
+| 35° | 7.3 (4 to 13) | 21.4 (11 to 38) |
+| 40° | 7.2 (4 to 12) | 21.6 (12 to 35) |
+| 45° | 7.2 (3 to 12) | 21.8 (11 to 35) |
+| 50° | 7.1 (3 to 13) | 21.5 (11 to 35) |
+| 55° | 7.3 (3 to 12) | 21.7 (11 to 39) |
+| 60° | 7.1 (3 to 12) | 21.5 (11 to 35) |
+| 65° | 7.3 (3 to 13) | 21.6 (13 to 40) |
+| 70° | 7.1 (3 to 14) | 21.4 (11 to 34) |
+| 75° | 7.2 (3 to 12) | 21.3 (11 to 40) |
+| 80° | 7.3 (3 to 13) | 21.2 (11 to 40) |
+| **Most / least mean** | **1.051** | **1.045** |
+
+The limit was 1.1. **Only the mean is the same.** One view can have three or four times the cells of another, because the scale runs
+through one order (a factor of 4 in cells), and because of where the cell edges fall. At 1:3,000,000 to 1:24,000,000, where the
+globe is round on the screen, the ratio was 1.06 (phone) and 1.02 (desktop), counted once, not in the test.
+
+### Two towns at one scale
+
+The same cell area does not mean the same transfer: that depends on how full the town is. First view of `docs/same.html`, each map
+in half of the window, files of `docs/data/`. Head of the file (16 kB) included.
+
+| Window | Scale | Sapporo: cells, requests, kB | Tallinn: cells, requests, kB |
+|---|---|---|---|
+| Phone | 1:8,000 | 4, 7, 173 | 4, 9, 190 |
+| | 1:5,000 | 7, 8, 69 | 6, 9, 115 |
+| | 1:2,500 | 6, 9, 36 | 8, 6, 87 |
+| | 1:1,000 | 6, 5, 25 | 4, 2, 35 |
+| Desktop | 1:5,000 | 16, 24, 181 | 16, 25, 195 |
+| | 1:2,500 | 15, 25, 77 | 18, 8, 106 |
+| | 1:1,000 | 13, 7, 31 | 12, 5, 78 |
+
+From 1:2,780 the finest orders differ (Sapporo 15, Tallinn 14), so there the numbers compare the files, not only the towns.
+From about 1:8,000 on a desktop the screen is larger than the towns.
+
+### A town over Japan
+
+`docs/stack.html`: `bvmap-japan-1.equat` (29 GB) below, `bvmap-sapporo-6.equat` on top, desktop.
+
+| Scale | cells | Japan: cells, requests, kB | Sapporo: cells, requests, kB |
+|---|---|---|---|
+| 1:30,000,000 | 24 | 2, 4, 98 | 0, 1, 16 |
+| 1:8,000 | 21 | 20, 25, 758 | 13, 13, 228 |
+| 1:3,000 | 17 | 3, 6, 53 | 17, 19, 154 |
+| 1:3,000, phone | 5 | 0, 1, 16 | 5, 7, 63 |
+
+Inside the town nothing of Japan is read but the head of its file. At the rim both are read (notes/mix-requests.md, 4).
+
+Times are still not measured: this machine has no GPU. hfu opened the first demo on a device of their own on 2026-12-26 and said it
+works and starts fast. That is an impression, not a number.
+
+Size of `src/`: 39,454 bytes with gzip (limit 40,000).
