@@ -29,7 +29,7 @@ one cell), `nightsky.js` (the one style), `dial.js` (the tachometer), `globe.js`
 ## Progress
 
 - [x] Stage 1: lines and areas, `docs/index.html`. Files can be laid over each other; the tests try it with two
-- [ ] Stage 2: the same everywhere, `docs/same.html`, and a page that shows files over each other. The world map comes from
-  dwg7/mix as an `.equat`; do not bake it here. Needs `data.source.coop` in the environment's network settings
+- [x] Stage 2: the same everywhere, `docs/same.html`, and files over each other, `docs/stack.html`. The world map will come from
+  dwg7/mix as an `.equat`; do not bake it here. Then it takes the place of the map of Japan in `stack.html`
 - [ ] Stage 3: labels
 - [ ] After that: compare ways to take the place of the mix viewer, in `documents/notes/`

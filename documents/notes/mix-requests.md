@@ -2,17 +2,33 @@
 
 Notes only. ecu writes nothing to dwg7/mix. Each request has a reason and evidence.
 
-1. **Publish bundles as MLT `.equat`.** ecu reads MLT only. Not checked yet what the published bundles hold:
-   `data.source.coop` could not be reached from the work environment on 2026-12-26.
-2. **An option for light bundles without the attributes ecu does not read.** ecu reads `plane`, `class`, `rank`, `level`,
-   `state`, and later `name`. No measurement yet; stage 2 will add one.
+1. **Publish the town bundles as MLT `.equat`.** ecu reads MLT only. Read on 2026-12-26: `bvmap-sapporo-6`, `etak-tallinn-3`,
+   `mtk-helsinki-2`, `-3`, `-4` and `overture-tallinn-4` are all MVT (tile type 1). Only `bvmap-japan-1` is MLT.
+2. **An option for light bundles without the attributes ecu does not read.** ecu reads `class`, `rank`, `level`, `state`, and
+   later `name`; `plane` is the name of the layer. MLT alone does not make the files smaller; leaving attributes out does.
+   Sum of the tiles in kB, gzip:
+
+   | Bundle | MVT now | MLT, all attributes | MLT, light | light / now |
+   |---|---|---|---|---|
+   | `bvmap-sapporo-6` | 826 | 844 | 722 | 87% |
+   | `etak-tallinn-3` | 1,039 | 1,030 | 563 | 54% |
+   | `mtk-helsinki-2` | 505 | 521 | 305 | 60% |
+   | `overture-tallinn-4` | 7,375 | 6,688 | 1,091 | 15% |
 3. **Keep road centre lines at the finest order.** In the Sapporo sample of hfu/equat, order 14 has 638 `RdCL` features and order
    13 has 8,174; road edges take their place. nightsky shows road edges only from zoom 17, so streets are missing just before that
    (DECISIONS.md, 7). Not checked yet in the bundles of mix.
 4. **Put a land area under each town.** ecu skips the lower file only where land, water and landcover areas leave no gap. In the
    Sapporo sample 131 of 132 tiles do that. The tables for ETAK and MTK (`mappings/etak.csv`, `finland-mtk.csv`, commit `c522b81`)
-   have no `zone/land` row, so in Tallinn and Helsinki the world map would be read and would show between the areas. Not checked
-   in the published bundles.
+   have no `zone/land` row, so in Tallinn and Helsinki the world map would be read and would show between the areas. Checked in
+   the published bundles on 2026-12-26: `etak-tallinn-3` and `mtk-helsinki-2` have no land, and none of the 42 ETAK tiles covers
+   its cell. `overture-tallinn-4` has land in every tile. In `bvmap-sapporo-6` 1 of 13 tiles of order 13 covers its cell, 15 of
+   33 of order 14, 92 of 106 of order 15: the data stops inside the cells at the rim, so both files are read there. Whole cells
+   at the rim would save those requests.
 5. **The small-scale world map as one `.equat`**, yozora, MLT, authalic. hfu said on 2026-12-26 that mix will bake it.
    **Please put the sea in as `zone/water` areas.** Plain ground and `zone/land` have the same colour in nightsky, so without sea
    areas the coast cannot be seen. Seen on 2026-12-26 with the Tahiti fixture of hfu/equat, which has land areas but no sea.
+6. **Write the attribution and the bounds into every bundle.** The first town bundles (`bvmap-sapporo-6`, `etak-tallinn-3`, `mtk-helsinki-2`,
+   `overture-tallinn-4`) have an empty `attribution`, and their header says "the whole world" with the middle at 0, 0. ecu shows the
+   attribution of the file and starts at its middle, so such a file would open in the sea without a credit. `mtk-helsinki-3` and
+   `-4` have an attribution, but not the bounds.
+7. **`bvmap-japan-1` works under a town in ecu**, with a table for its layers. A yozora version of it would need no table.

@@ -54,6 +54,15 @@ Newest last. Each one says what and why.
     It costs nothing: no plugin system, no extra request but `dial.js` itself.
     Test: the map page of dwg7/mix (c522b81). The scale button takes the place of its `ScaleControl`; it needs no code for the controls.
     That page keeps its place in `?place=`, not in a hash, so a hash inside ecu would only be in its way.
+22. **One new event, `"draw"`**, for what a page lays over or beside a map (21): in the demos the link between two scales and the cell
+    lines (`docs/cells.js`). Without it a page must look at `map.view` 60 times a second, also at rest. `go` with
+    a new scale now waits for a rest before it paints again, as the hand does, so a linked map is as smooth as the first. Both: 108 bytes.
+23. **The town files in `docs/data/` are MLT copies of the MVT files of mix**, cell by cell (`tools/to-mlt.js`). ecu gets no MVT
+    decoder. The copies go away when mix publishes MLT.
+24. **`stack.html` lays Sapporo over mix's map of Japan** (`bvmap-japan-1.equat`, 29 GB, on data.source.coop). It is MLT and
+    authalic, and has orders 1 to 14, so it shows today what the world map will do. The page needs that server. It has bvmap
+    layers, so the table of the first demo is used for it (8). To mark the cells of the town the page asks `map.files`, which is
+    inside the line of 21: a second reader would read the head of the file twice, and the API should not grow for one demo.
 
 ## Known limits
 

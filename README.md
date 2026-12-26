@@ -8,6 +8,11 @@ same area of ground in Sapporo and in Tallinn.
 
 ![Sapporo Station at 1:10,000](documents/img/desktop-10000.jpg)
 
+See it: [Sapporo](https://dwg7.github.io/ecu/), [two towns at one scale](https://dwg7.github.io/ecu/same.html),
+[a town over all of Japan](https://dwg7.github.io/ecu/stack.html).
+
+![Sapporo and Tallinn at 1:5,000, with the cells](documents/img/same.jpg)
+
 ## Use
 
 Copy `src/` to your site. It is plain ES modules: no build, no packages.
@@ -28,6 +33,7 @@ file leave no gap, ecu does not read the files under it. If one file cannot be d
 | `map.view` | `{ scale, center }`. The scale is 1:n at the middle of the screen, with one CSS px = 0.28 mm |
 | `map.go({ scale, center })` | Move. Leave one out to keep it |
 | `map.stats` | `{ cells, requests, bytes, settledMs, files }`. `settledMs` is `null` until the picture is complete. `files` has `{ name, cells, requests, bytes }` for each file, bottom first |
+| `map.on("draw", fn)` | The map was drawn: it moved, or a cell came in. For things on the page that follow the map |
 | `map.on("settle", fn)` | The picture is complete. `fn` gets the stats |
 | `map.on("error", fn)` | A tile could not be read. ecu tries again at the next move |
 | `map.close()` | Stop and free the memory |

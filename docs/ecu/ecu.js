@@ -56,10 +56,12 @@ export class Ecu {
 		const [lon, lat] = center.map(Number);
 		if (![+scale, lon, lat].every(Number.isFinite) || !(scale > 0)) throw new Error("ecu: scale and center must be numbers.");
 		if (this.#failed) { this.#failed = 0; for (const [k, s] of this.#cells) if (s.failed) this.#cells.delete(k); }
+		// however the scale changes, wait for a rest before painting again (a linked map gets its scale from a page)
+		if (this.at && this.#clamp(+scale) !== this.at.scale) this.#moved = performance.now();
 		this.at = { scale: this.#clamp(+scale), lon: wrap(lon), lat: Math.max(-89.9, Math.min(89.9, lat)) };
 		this.#touch();
 	}
-	/** events: "settle" (stats), "error" (Error) */
+	/** events: "draw" (nothing), "settle" (stats), "error" (Error) */
 	on(name, fn) { (this.#on[name] ??= []).push(fn); return this; }
 	close() {
 		this.#off.abort(); this.sizes.disconnect(); this.note.remove();
@@ -114,6 +116,7 @@ export class Ecu {
 			this.#emit("settle", this.stats);
 		}
 		this.#gauge(cells.filter((c) => !this.#cells.get(c.key)?.done).length);
+		this.#emit("draw");   // last: the page may call go() here
 	}
 
 	/** Read what a cell needs, from the top file down. Under a tile that covers the whole cell nothing is read. */
