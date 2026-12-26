@@ -39,6 +39,10 @@ Newest last. Each one says what and why.
 17. **Where the upper file has a gap, both are drawn.** Roads of both then show. A town file should have a land area under it
     (notes/mix-requests.md, 4).
 18. **A road or rail without `state` is drawn as `surface`.** `state` is optional in yozora; the nightsky filters would drop it.
+19. **The scale on the map is a button, and links from maplibre-gl-scale-hash open** (hfu, 2026-12-26). Same rule as
+    [maplibre-gl-scale-denominator-control](https://github.com/hfu/maplibre-gl-scale-denominator-control): a click goes to the nearest
+    round scale, as far as the files allow. No option and no new API. The address stays with the page (10), so two maps
+    on one page do not fight over it. Left out: zoom links and `dpi`. ecu has no zoom, and one px is 0.28 mm.
 
 ## Known limits
 

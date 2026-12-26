@@ -32,7 +32,11 @@ file leave no gap, ecu does not read the files under it. If one file cannot be d
 | `map.on("error", fn)` | A tile could not be read. ecu tries again at the next move |
 | `map.close()` | Stop and free the memory |
 
-The same numbers and the attribution of every open file are always on the map.
+The same numbers and the attribution of every open file are always on the map. The scale (`1:23,456`) is a button: it goes to
+the nearest round scale, 1, 2, 2.5 or 5 times a power of ten.
+
+To keep the view in the page's address (`#S25000/43.0687/141.3508`), copy [docs/hash.js](docs/hash.js); [docs/index.html](docs/index.html)
+shows the three lines it takes.
 
 The layers of every file must follow the [yozora schema](https://github.com/dwg7/mix/blob/main/schema/yozora.md). For other
 data, pass `yozora(layer, properties, type)`: it returns yozora properties, or `null` to leave the feature out.

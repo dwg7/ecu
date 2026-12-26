@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CELL, PX, camera, orderFor, outline, pick, scaleRange, select, toScreen } from "../src/view.js";
+import { CELL, PX, camera, orderFor, outline, pick, roundScale, scaleRange, select, toScreen } from "../src/view.js";
 import { SIDE0, ecef, lonLatToFace } from "../src/hpx.js";
 
 const near = (a, b, d) => assert.ok(Math.abs(a - b) < d, `${a} is not ${b}`);
@@ -46,4 +46,8 @@ test("cells on the screen are marked, the margin is not", () => {
 	assert.deepEqual(new Set(on.map((c) => c.key)), new Set(select(cam, orderFor(10000)).map((c) => c.key)));
 	assert.ok(on.length < cells.length);
 	assert.equal(outline(on[0]).length, 9);
+});
+
+test("the nearest round scale is 1, 2, 2.5 or 5 times a power of ten", () => {
+	for (const [s, r] of [[25000, 25000], [23456, 25000], [22000, 20000], [36000, 50000], [35000, 25000], [8000, 10000], [174, 200], [1000, 1000]]) assert.equal(roundScale(s), r);
 });
