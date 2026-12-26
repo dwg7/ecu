@@ -22,7 +22,10 @@ export class Ecu {
 	/** urls: .equat files, the first at the bottom. If one cannot be drawn, none is opened.
 	 *  options: scale, center: [lon, lat], yozora(layer, props, type) for data that is not in the yozora schema */
 	static async open(canvas, urls, options = {}) {
-		return new Ecu(canvas, await Promise.all([urls].flat().map((u) => Equat.open(u, !!options.yozora))), options);
+		const files = await Promise.all([urls].flat().map((u) => Equat.open(u, !!options.yozora)));
+		// WebGPU where it is there; its code is read only then
+		const gpu = navigator.gpu ? await import("./gpu.js").then((m) => m.Gpu.open(canvas)).catch(() => null) : null;
+		return new Ecu(canvas, files, options, gpu);
 	}
 
 	#cells = new Map();     // cell key -> { tiles, done, used }: the finest tile of each file, none under a full cover
@@ -34,11 +37,11 @@ export class Ecu {
 	#start = 0; #moved = -Infinity; #zoomed = -Infinity; #settled = null; #failed = 0;
 	#on = {}; #off = new AbortController();
 
-	constructor(canvas, files, { scale = 25000, center = files.at(-1)?.center, yozora } = {}) {
+	constructor(canvas, files, { scale = 25000, center = files.at(-1)?.center, yozora } = {}, gpu) {
 		if (!files.length) throw new Error("ecu: no .equat file was given.");
 		this.canvas = canvas; this.files = files; this.yozora = yozora;
 		this.range = scaleRange(Math.min(...files.map((f) => f.minOrder)), Math.max(...files.map((f) => f.maxOrder)));
-		this.globe = new Globe(canvas);
+		this.gpu = gpu; this.globe = gpu ?? new Globe(canvas);
 		this.brush = document.createElement("canvas");
 		this.pen = this.brush.getContext("2d", { alpha: false });
 		this.names = names(canvas);
@@ -80,7 +83,7 @@ export class Ecu {
 
 	#render() {
 		const cv = this.canvas, w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), gl = this.globe.gl;
-		if (!w || !h || gl.isContextLost()) return;
+		if (!w || !h || gl?.isContextLost()) return;
 		if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
 		const now = performance.now(), { scale } = this.at, cam = camera(this.at, w, h), order = orderFor(scale), cells = select(cam, order, MARGIN), on = cells.filter((c) => c.on);
 		this.#count++; this.#visible = on;
@@ -93,7 +96,7 @@ export class Ecu {
 		const zooming = now - this.#zoomed < REST;   // then there is one more frame, for the names
 		let waiting = false, resting = zooming;
 		const near = new Map(cells.map((c) => [c.key, c]));
-		for (const c of on) {
+		for (const c of this.gpu ? [] : on) {
 			const p = this.#paints.get(c.key);
 			if (p) p.used = this.#count;
 			const from = this.#from(c, near);
@@ -105,12 +108,20 @@ export class Ecu {
 			this.#paint(c, from, all, cam, scale, dpr, p);
 		}
 
-		const done = on.every((c) => this.#paints.has(c.key)), list = cells.map((c) => [c, null]);
+		const done = on.every((c) => this.gpu ? this.#cells.get(c.key)?.done : this.#paints.has(c.key)), list = cells.map((c) => [c, null]);
+		if (this.gpu) {
+			// every tile once, whole; the last complete picture stays below while the new one loads
+			const ready = cells.map((c) => this.#cells.get(c.key)).filter((s) => s?.done), now = this.files.map((_, i) => [...new Set(ready.map((s) => s.tiles[i]).filter(Boolean))]);
+			this.gpu.draw(cam, done ? now : [...this.#shown, ...now], scale, dpr, GROUND, SKY);
+			waiting = !done;
+			if (done) this.#shown = now;
+		} else {
 		if (!done) for (const p of this.#shown) { p.used = this.#count; if (p.tex) list.push([p.cell, p.tex]); }
 		const now_ = on.map((c) => this.#paints.get(c.key)).filter(Boolean);
 		for (const p of now_) if (p.tex || !done) list.push([p.cell, p.tex]);
 		this.globe.draw(cam, list, GROUND, SKY);
 		if (done) this.#shown = now_;
+		}
 		// at a new order the old names stay until the new picture is complete, like the picture itself
 		if (done || order === this.#names.order) this.#names = { order, list: cells.flatMap((c) => (this.#cells.get(c.key)?.tiles ?? []).flatMap((t) => (t ? namesIn(t, c) : [])).reverse()) };
 		this.names(cam, scale, dpr, this.#names.list, zooming);
@@ -152,7 +163,7 @@ export class Ecu {
 				if (!e) continue;
 				// another cell may have asked for the same tile while we looked it up
 				if (!this.#tiles.has(key)) {
-					const t = file.read(e).then((b) => ({ order: k, ix, iy, features: decode(b, this.yozora) }));
+					const t = file.read(e).then((b) => ({ order: k, face: c.face, ix, iy, features: decode(b, this.yozora) }));
 					t.catch(() => this.#tiles.delete(key));
 					this.#tiles.set(key, t);
 					if (this.#tiles.size > 200) this.#tiles.delete(this.#tiles.keys().next().value);
