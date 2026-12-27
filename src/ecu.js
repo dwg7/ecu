@@ -120,6 +120,12 @@ export class Ecu {
 		if (done || order === this.#names.order) this.#names = { order, list: cells.flatMap((c) => (this.#cells.get(c.key)?.tiles ?? []).flatMap((t) => (t ? namesIn(t, c) : [])).reverse()) };
 		this.names(cam, scale, dpr, this.#names.list, zooming, this.#style);
 
+		// the sources: a new one at once, an old one goes when the new picture is complete
+		for (const [line, a] of this.credits) {
+			const has = this.files.some((f, i) => f.attribution === a && on.some((c) => this.#cells.get(c.key)?.tiles[i]));
+			if (line.hidden === has && (has || done)) line.hidden = !has;
+		}
+
 		trim(this.#cells, 400, this.#count);
 		if (zooming) { clearTimeout(this.#timer); this.#timer = setTimeout(() => this.#draw(), REST); }
 		if (done && !zooming && !this.#down.size && !this.#glide && !this.#loading && this.#settled === null) {
@@ -167,19 +173,28 @@ export class Ecu {
 		return null;
 	}
 
-	/** Over the canvas: the numbers (open with the dial), the dial, the scale button, the attribution */
+	/** Over the canvas: the numbers (open with the dial), the sources (close with the i), and under them the dial, the scale and the i */
 	#note() {
 		// plates with no light through them: names of the map lie under them
 		const plate = ";width:fit-content;border-radius:4px;background:var(--ecu)", box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
 		if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
 		box.className = "ecu-note";
-		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:10px/1.5 system-ui,sans-serif;pointer-events:none";
+		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;display:grid;gap:6px;padding:6px 8px;font:10px/1.5 system-ui,sans-serif;pointer-events:none";
 		this.gauge = box.appendChild(document.createElement("div"));
 		this.gauge.style.cssText = "padding:4px 8px;white-space:pre-line;font-variant-numeric:tabular-nums" + plate;
 		this.gauge.hidden = true;
+		// some bundles write their attribution as HTML: show its text only. A line shows while a file that has it is on the screen
+		const credit = box.appendChild(document.createElement("div"));
+		credit.style.cssText = "padding:0 8px" + plate;
+		this.credits = [...new Set(this.files.map((f) => f.attribution))].map((a) => {
+			const line = credit.appendChild(document.createElement("div"));
+			line.textContent = new DOMParser().parseFromString(a, "text/html").body.textContent;
+			line.hidden = true;
+			return [line, a];
+		});
 		const row = box.appendChild(document.createElement("div"));
 		// the size of MapLibre's NavigationControl: 29 px, one plate, a thin line between the buttons. The colours stay under those of the map
-		row.style.cssText = "display:flex;margin:6px 0;box-shadow:0 0 0 1px rgba(128,128,128,.3)" + plate;
+		row.style.cssText = "display:flex;box-shadow:0 0 0 1px rgba(128,128,128,.3)" + plate;
 		const button = (onclick) => {
 			const b = row.appendChild(document.createElement("button"));
 			b.type = "button"; b.onclick = onclick;
@@ -189,11 +204,11 @@ export class Ecu {
 		this.dial = dial(button((e) => { e.currentTarget.ariaExpanded = !(this.gauge.hidden = !this.gauge.hidden); this.#draw(); }));
 		this.button = button(() => this.go({ scale: roundScale(this.at.scale) }));
 		this.button.title = "Go to the nearest round scale";
-		this.button.style.cssText += "padding:0 8px;border-left:1px solid rgba(128,128,128,.3);border-radius:0 4px 4px 0";
-		// some bundles write their attribution as HTML: show its text only
-		const credit = box.appendChild(document.createElement("div"));
-		credit.style.cssText = "padding:0 8px" + plate;
-		for (const a of new Set(this.files.map((f) => f.attribution))) credit.appendChild(document.createElement("div")).textContent = new DOMParser().parseFromString(a, "text/html").body.textContent;
+		const info = button(() => { info.ariaExpanded = !(credit.hidden = !credit.hidden); });
+		info.title = "Sources of the data on the screen"; info.ariaExpanded = true;
+		info.innerHTML = '<svg viewBox="0 0 16 16" width="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="display:block;margin:auto"><circle cx="8" cy="8" r="7"/><path d="M8 7.5v4M8 4.5h0"/></svg>';
+		this.button.style.padding = "0 8px";
+		for (const b of [this.button, info]) b.style.cssText += "border-left:1px solid rgba(128,128,128,.3);border-radius:0";
 		this.canvas.nextSibling.after(box);
 	}
 	#gauge(waiting) {

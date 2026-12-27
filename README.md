@@ -43,7 +43,7 @@ On the map, at the bottom left:
 - a small tachometer. The needle shows the cells still loading, ⚠ says that some failed. A click shows the numbers of `map.stats`,
   in total and for each file.
 - the scale, `1:23,456`. A click goes to the nearest round scale: 1, 2, 2.5 or 5 times a power of ten.
-- the attribution of every open file, always.
+- a round i. A click closes or opens the attribution above it, which names the sources of the data on the screen, and only those. It is open at first.
 
 `map.style = starlight` changes the colours at the next frame; nothing is read again. A style is a table of colours, and only that:
 [nightsky.js](src/nightsky.js) (dark, used when you name none) and [starlight.js](src/starlight.js) (light). Give one at the start with `{ style: starlight }`. The button on
