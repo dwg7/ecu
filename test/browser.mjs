@@ -270,6 +270,15 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	});
 	assert.deepEqual(differ, []);
 
+	// the part of the decoder for FastPFOR: read when a tile needs it, and not before
+	const late = await page.evaluate(async () => {
+		const read = () => performance.getEntriesByType("resource").filter((e) => e.name.endsWith("mlt-fastpfor.js")).length, before = read();
+		const { decode } = await import("./ecu/cell.js"), tile = Uint8Array.from(atob("QAEGbGF5ZXIxQAEEBDABAQgAAAAAAAAAgjIBAQgAAAAAAAAAgTMBAQgAAAAAAAAAgxNBBgwAAAAAu+TolgAA5JQ="), (c) => c.charCodeAt(0));
+		const both = await Promise.all([1, 2].map(() => decode(tile, () => ({ plane: "building" }))));
+		return [before, read(), both.every((f) => f.building0.size === 1)];
+	});
+	assert.deepEqual(late, [0, 1, true]);
+
 	// another renderer: the page gives a function, here one that wraps ecu's own and is ready later
 	const calls = await page.evaluate(async () => {
 		const cv = map.canvas, { Ecu } = await import("./ecu/ecu.js"), { Globe } = await import("./ecu/globe.js"), calls = new Set();

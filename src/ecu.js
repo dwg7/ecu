@@ -162,7 +162,7 @@ export class Ecu {
 				if (!e) continue;
 				// another cell may have asked for the same tile while we looked it up
 				if (!this.#tiles.has(key)) {
-					const t = file.read(e).then((b) => ({ order: k, face: c.face, ix, iy, features: decode(b, this.yozora) }));
+					const t = file.read(e).then((b) => decode(b, this.yozora)).then((features) => ({ order: k, face: c.face, ix, iy, features }));
 					t.catch(() => this.#tiles.delete(key));
 					this.#tiles.set(key, t);
 					if (this.#tiles.size > 200) this.#tiles.delete(this.#tiles.keys().next().value);

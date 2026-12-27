@@ -1,3 +1,4 @@
+import { extra } from "../src/vendor/mlt.js";
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -32,7 +33,7 @@ test("opens the sample with one request, and reads a tile", async () => {
 	assert.deepEqual([e.minOrder, e.maxOrder, e.requests, e.bytes], [11, 14, 1, 16384]);
 	assert.match(e.attribution, /bvmap-koicha/);
 	const f = lonLatToFace(141.3508, 43.0687), n = 2 ** 13, entry = await e.find(13, f.face, Math.floor(f.x * n), Math.floor(f.y * n));
-	const features = decode(await e.read(entry), yozora);
+	const features = await decode(await e.read(entry), yozora);
 	assert.ok(features.road0.size > 1 && features.building0.get(0.3).length > 100);
 	assert.equal(e.requests, 2);
 	assert.equal(await e.find(13, 5, 0, 0), null);
@@ -70,6 +71,16 @@ test("a tile covers a cell only when its ground areas leave no gap", async () =>
 
 	put("town.equat", pair(SAMPLE).town);
 	const e = await Equat.open(base + "town.equat", true), f = lonLatToFace(141.3508, 43.0687), n = 2 ** 14, ix = Math.floor(f.x * n), iy = Math.floor(f.y * n);
-	const t = { order: 14, ix, iy, features: decode(await e.read(await e.find(14, f.face, ix, iy)), yozora) };
+	const t = { order: 14, ix, iy, features: await decode(await e.read(await e.find(14, f.face, ix, iy)), yozora) };
 	assert.equal(covers(t, { order: 14, ix, iy }), true);
+});
+
+test("a tile with FastPFOR gets that part of the decoder; the kinds that dwg7/mix writes do not", async () => {
+	// from maplibre/maplibre-tile-spec test/synthetic/0x01 (commit fcbe16c): line_morton_curve_morton.mlt, poly_fpf.mlt
+	const MORTON = "NgEGbGF5ZXIxQAEEBDACAQEBMgIBARAgLgQEAhABDwACFIYQEAUAAEBAQEBAQEBAQEBAQEBAQA==", FASTPFOR = "QAEGbGF5ZXIxQAEEBDABAQgAAAAAAAAAgjIBAQgAAAAAAAAAgTMBAQgAAAAAAAAAgxNBBgwAAAAAu+TolgAA5JQ=";
+	const parts = async (text, plane, more) => [...Object.values(await decode(Buffer.from(text, "base64"), () => ({ plane, ...more })))[0].values()][0][0].parts;
+	assert.equal((await parts(MORTON, "boundary"))[0].length, 32);
+	assert.equal(extra.decodeFastPfor, undefined);
+	assert.deepEqual([...(await parts(FASTPFOR, "building"))[0]].map((v) => v * 64), [11, 52, 61, 22, 71, 72, 11, 52]);
+	assert.ok(extra.decodeFastPfor);
 });

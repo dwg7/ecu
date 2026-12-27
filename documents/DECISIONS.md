@@ -105,6 +105,11 @@ Newest last. Each one says what and why.
     on the screen when its file has a tile for a cell there, as in the numbers (14); under a full cover nothing is read, so nothing is named. A new source
     shows as soon as its tile is there, and an old one goes when the new picture is complete. It starts open: only the reader closes it, and after that one click
     brings it back. The buttons are now the lowest row, so they stay in place when lines come and go. The state is not kept for the next visit.
+41. **45 KB is what every map reads** (hfu, 2026-12-27): `ecu.js` and all it imports with `import … from`. What a page or a file asks for does not count (starlight, FastPFOR; later
+    images, elevation, WebGPU).
+42. **Modules come together in the browser, with no build** (hfu asked for the best way, 2026-12-27). Always needed: a static import. Chosen by a page: the page hands it over. Needed by a
+    file: `import()` with the name written out. The pages name the first kind in `modulepreload`. Reasons and measurements: notes/modules.md.
+43. **FastPFOR is a module of its own.** dwg7/mix does not use it, other makers of MLT do. This took 5.4 KB off every map: 39.1 KB now.
 
 ## Known limits
 

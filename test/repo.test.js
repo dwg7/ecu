@@ -7,6 +7,7 @@ import { starlight } from "../src/starlight.js";
 import { style } from "../src/style.js";
 import { AREA, BASE, keyOf } from "../src/yozora.js";
 import { fromHash, toHash } from "../docs/hash.js";
+import { modules } from "../tools/modules.js";
 
 const src = new URL("../src/", import.meta.url), docs = new URL("../docs/ecu/", import.meta.url);
 const files = readdirSync(src, { recursive: true }).filter((f) => f.endsWith(".js"));
@@ -16,10 +17,20 @@ test("docs/ecu is a copy of src (npm run docs)", () => {
 	assert.equal(readdirSync(docs, { recursive: true }).filter((f) => f.endsWith(".js")).length, files.length);
 });
 
-test("the library is at most 45 KB with gzip", (t) => {
-	const sizes = files.map((f) => [f, gzipSync(readFileSync(new URL(f, src)), { level: 9 }).length]), sum = sizes.reduce((a, [, n]) => a + n, 0);
+test("what every map reads is at most 45 KB with gzip; the other modules do not count", (t) => {
+	const always = modules(new URL("ecu.js", src)), size = (f) => gzipSync(readFileSync(f), { level: 9 }).length;
+	const sizes = [...always].map((u) => [u.slice(src.href.length), size(new URL(u))]), sum = sizes.reduce((a, [, n]) => a + n, 0);
+	assert.deepEqual(files.filter((f) => !always.has(new URL(f, src).href)).sort(), ["starlight.js", "vendor/mlt-fastpfor.js"]);
 	t.diagnostic(JSON.stringify({ sum, ...Object.fromEntries(sizes) }));
 	assert.ok(sum <= 45000, `${sum}`);
+});
+
+test("the pages name every module that they read (npm run docs)", () => {
+	const all = [...modules(new URL("ecu.js", docs))].map((u) => u.slice(new URL("../", docs).href.length));
+	for (const page of ["index", "same", "stack"]) {
+		const html = readFileSync(new URL(`../${page}.html`, docs), "utf8");
+		assert.deepEqual([...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]), all, page);
+	}
 });
 
 test("styles differ in their colours only, and a colour that is missing is named", () => {
