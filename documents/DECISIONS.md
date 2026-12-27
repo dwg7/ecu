@@ -47,7 +47,7 @@ Newest last. Each one says what and why.
     and its words follow [maplibre-gl-tile-tachometer-control](https://github.com/hfu/maplibre-gl-tile-tachometer-control); the needle has
     inertia as in [dwg7/tobe](https://github.com/dwg7/tobe), which uses the same control.
     It counts cells, waiting ones included, not requests. A phone has no tooltip, so a click on the dial opens the numbers,
-    in total and for each file (14). The attribution never hides. Left out: themes and options.
+    in total and for each file (14). The attribution did not hide; since 40 it can. Left out: themes and options.
 21. **Library or site?** (hfu, 2026-12-26) What every ecu map needs, inside its own box, is the library: drawing, input, the dial, the scale
     button, the numbers, the attribution. What touches the rest of the page is the site: its address (10), other maps on it, layout,
     the choice of files, tables for other schemas (8). The line is the API: a site uses `view`, `go`, `stats`, `on` and nothing inside.
@@ -101,6 +101,10 @@ Newest last. Each one says what and why.
     ecu ships one, `Globe` with WebGL2. WebGPU waits for work that needs compute shaders (notes/webgpu.md). A lost context is now the renderer's own matter.
 39. **Tilted 3D and dorayaki belong to [maplibre-gl-equaltiles](https://github.com/dwg7/maplibre-gl-equaltiles), not to ecu**, for now (hfu, 2026-12-27). ecu looks straight down,
     has no depth buffer, and takes one order for one scale; its size comes from that. Other contents, such as images and elevation, have an interface on paper only: notes/interfaces.md.
+40. **The attribution names only the sources on the screen, and a round i closes it** (hfu, 2026-12-27; this replaces "always show all"). A source is
+    on the screen when its file has a tile for a cell there, as in the numbers (14); under a full cover nothing is read, so nothing is named. A new source
+    shows as soon as its tile is there, and an old one goes when the new picture is complete. It starts open: only the reader closes it, and after that one click
+    brings it back. The buttons are now the lowest row, so they stay in place when lines come and go. The state is not kept for the next visit.
 
 ## Known limits
 

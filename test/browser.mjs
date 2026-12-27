@@ -115,14 +115,26 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	await page.waitForTimeout(300); await settled(page);
 	await page.screenshot({ path: `${out}/${name}-restored.png` });
 
-	// the numbers open and close with the dial; the attribution always shows
+	// the numbers open and close with the dial; so does the attribution, with the i
 	const note = page.locator(".ecu-note"), dial = page.locator(".ecu-note button >> nth=0");
-	assert.match(await note.innerText(), /^\s*1:10,000\s+国土地理院/);
+	assert.match(await note.innerText(), /^\s*国土地理院[^]*1:10,000\s*$/);
 	await dial.click(); await note.getByText("requests").waitFor();
-	assert.match(await note.innerText(), /\d+ cells · \d+ requests · [\d,]+ kB · \d+ ms\s+1:10,000\s+国土地理院/);
+	assert.match(await note.innerText(), /\d+ cells · \d+ requests · [\d,]+ kB · \d+ ms\s+国土地理院[^]*1:10,000\s*$/);
 	await page.screenshot({ path: `${out}/${name}-open.png` });
 	await dial.click();
 	assert.doesNotMatch(await note.innerText(), /requests/);
+	const info = page.locator(".ecu-note button >> nth=2"), place = await info.boundingBox();
+	assert.deepEqual([place.width, place.height], [29, 29]);
+	await info.click();
+	assert.match(await note.innerText(), /^\s*1:10,000\s*$/);
+	assert.equal(await info.getAttribute("aria-expanded"), "false");
+	assert.deepEqual(await info.boundingBox(), place, "the buttons stay in place");
+	await page.evaluate(() => map.go({ scale: 9000 })); await settled(page);
+	assert.match(await note.innerText(), /^\s*1:9,000\s*$/, "a move does not open it");
+	await page.screenshot({ path: `${out}/${name}-closed.png` });
+	await info.click();
+	assert.match(await note.innerText(), /国土地理院/);
+	await page.evaluate(() => map.go({ scale: 10000 })); await settled(page);
 
 	// the needle: up while tiles are held back, a warning when they fail, at rest when a new move brings them
 	const needle = () => dial.locator("[stroke-linecap]").evaluate((e) => e.style.transform), quiet = noise.length;
@@ -150,7 +162,8 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 		assert.deepEqual([wide.name, town.name, s.requests, s.bytes], ["wide.equat", "town.equat", wide.requests + town.requests, wide.bytes + town.bytes]);
 		await dial.click(); await note.getByText("requests").waitFor();
 		const text = await note.innerText();
-		assert.match(text, /town\.equat · \d+ cells[^]*wide\.equat · \d+ cells[^]*Wide map \(test\)[^]*国土地理院/);
+		assert.match(text, /town\.equat · \d+ cells[^]*wide\.equat · \d+ cells/);
+		assert.deepEqual([/Wide map \(test\)/, /国土地理院/].map((r) => r.test(text)), [on !== "town", on !== "wide"], "only the sources on the screen");
 		if (on === "both") assert.ok(wide.cells > 0 && town.cells > 0 && wide.requests > 1);
 		if (on === "town") assert.deepEqual([wide.cells, wide.requests], [0, 1], "nothing is read under the town, only the file's head");
 		if (on === "wide") assert.deepEqual([town.cells, town.requests], [0, 1]);
