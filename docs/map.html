@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ecu map</title>
+<link rel="icon" href="data:,">
+<link rel="modulepreload" href="ecu/ecu.js">
+<link rel="modulepreload" href="ecu/equat.js">
+<link rel="modulepreload" href="ecu/hpx.js">
+<link rel="modulepreload" href="ecu/yozora.js">
+<link rel="modulepreload" href="ecu/globe.js">
+<link rel="modulepreload" href="ecu/view.js">
+<link rel="modulepreload" href="ecu/cell.js">
+<link rel="modulepreload" href="ecu/vendor/mlt.js">
+<link rel="modulepreload" href="ecu/dial.js">
+<link rel="modulepreload" href="ecu/names.js">
+<link rel="modulepreload" href="ecu/nightsky.js">
+<link rel="modulepreload" href="ecu/style.js">
+<link rel="stylesheet" href="page.css">
+<body>
+<section>
+	<canvas id="map" role="img" aria-label="Map"></canvas>
+	<nav class="top" aria-label="Map controls">
+		<label>Map <select id="place"><option value="">World</option></select></label>
+		<button id="colors" type="button"></button>
+	</nav>
+	<p id="error" role="alert"></p>
+</section>
+<script type="module" src="map.js"></script>
+</body>
+</html>

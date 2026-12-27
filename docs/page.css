@@ -11,3 +11,6 @@ canvas:active { cursor: grabbing; }
 #error { position: absolute; inset: 0; margin: auto; width: min(32em, 80vw); height: max-content; }
 #error:empty { display: none; }
 @media (orientation: portrait) { body { flex-direction: column; } }
+.top label { pointer-events: auto; margin-right: 10px; }
+.top select { font: inherit; color: inherit; background: inherit; max-width: 54vw; }
+.top option { color: initial; }
