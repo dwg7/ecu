@@ -180,7 +180,7 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 		if (on === "town") assert.deepEqual([wide.cells, wide.requests], [0, 1], "nothing is read under the town, only the file's head");
 		if (on === "wide") assert.deepEqual([town.cells, town.requests], [0, 1]);
 	}
-	await page.goto(`${base}#S10000/43.0687/141.3508`); await settled(page);
+	await page.goto(`${base}sample.html#S10000/43.0687/141.3508`); await settled(page);
 
 	// close, then open another map on the same canvas
 	const reopened = await page.evaluate(async () => {
