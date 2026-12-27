@@ -26,12 +26,14 @@ For any agent that works here. What ecu is: [README.md](README.md). Why it is so
 ## Layout
 
 `src/ecu.js` (API, loading, input), `equat.js` (the file), `view.js` (camera, which cells), `cell.js` (MLT to
-features by style), `nightsky.js` (the one style), `names.js` (the text), `dial.js` (the tachometer), `globe.js` (lines and areas with WebGL), `hpx.js` (HEALPix), `vendor/mlt.js`.
+features by kind), `yozora.js` (the schema), `style.js` (what is drawn, in which order, how wide), `nightsky.js` and `starlight.js` (colours), `names.js` (the text), `dial.js` (the tachometer), `globe.js` (lines and areas with WebGL), `hpx.js` (HEALPix), `vendor/mlt.js`.
+
+Where a part can be changed for another, and what each side may know: [documents/notes/interfaces.md](documents/notes/interfaces.md).
 
 ## Progress
 
 - [x] Stage 1: lines and areas, `docs/index.html`. Files can be laid over each other; the tests try it with two
-- [x] Stage 2: the same everywhere, `docs/same.html`, and files over each other, `docs/stack.html`: towns over the world map.
+- [x] Stage 2: the same everywhere, `docs/same.html`, and files over each other, `docs/stack.html`: towns over the world map, dark or light.
   All these files are baked by dwg7/mix, not here
 - [x] Stage 3: names, on all three pages
 - [ ] After that: compare ways to take the place of the mix viewer, in `documents/notes/`

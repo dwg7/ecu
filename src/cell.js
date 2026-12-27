@@ -1,13 +1,11 @@
 // Derived from the vector part of EqualTiles site/viewer/sources.js (commit 0d4c923).
 // Copyright (c) 2026 Kenji Yoshida. MIT License, see LICENSES/equaltiles-MIT.txt
-// Changes for ecu: the yozora schema and nightsky style, no canvas: globe.js draws.
+// Changes for ecu: the yozora schema, no canvas: globe.js draws.
 //
 // MLT bytes -> features sorted by style.
 
 import { decodeTile } from "./vendor/mlt.js";
-import { BASE, STACK, keyOf } from "./nightsky.js";
-
-const AREA = new Set(STACK.filter((s) => !s.width).map((s) => s.key));
+import { AREA, BASE, keyOf } from "./yozora.js";
 
 /** MLT bytes -> { style key: Map(rank -> [{ box, parts, name }]) }. Coordinates are 0..1 over the tile, y to the north-west.
  *  `yozora(layer, props, type)` may turn other data into yozora properties (null drops the feature). */
@@ -27,7 +25,7 @@ export function decode(bytes, yozora) {
 					const x = (a[2 * i] = c.x * s), y = (a[2 * i + 1] = c.y * s);
 					box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
 				});
-				if (type === 2 && !AREA.has(key)) parts.push(...border(a)); else parts.push(a);
+				if (type === 2 && !AREA.test(key)) parts.push(...border(a)); else parts.push(a);
 			}
 			const rank = Math.round(Number(p.rank ?? 0.3) * 100) / 100, ranks = (out[key] ??= new Map());
 			if (!ranks.has(rank)) ranks.set(rank, []);

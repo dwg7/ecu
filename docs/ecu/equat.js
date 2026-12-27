@@ -4,7 +4,7 @@
 // Format: https://github.com/hfu/equat/blob/main/documents/SPEC.md
 
 import { interleave } from "./hpx.js";
-import { PLANES } from "./nightsky.js";
+import { PLANES } from "./yozora.js";
 
 const HEAD = 16384, GZIP = 2, MLT = 6;
 const fail = (why) => { throw new Error("ecu: " + why); };

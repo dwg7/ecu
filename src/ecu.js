@@ -10,7 +10,8 @@ import { Globe } from "./globe.js";
 import { covers, decode } from "./cell.js";
 import { dial } from "./dial.js";
 import { names, namesIn } from "./names.js";
-import { GROUND, SKY } from "./nightsky.js";
+import { nightsky } from "./nightsky.js";
+import { style } from "./style.js";
 import { camera, glide, orderFor, pick, roundScale, scaleRange, select } from "./view.js";
 
 const LOADS = 8;       // requests at one time
@@ -20,11 +21,17 @@ const BUDGET = 12;     // ms per frame to hand tiles to the GPU
 
 export class Ecu {
 	/** urls: .equat files, the first at the bottom. If one cannot be drawn, none is opened.
-	 *  options: scale, center: [lon, lat], yozora(layer, props, type) for data that is not in the yozora schema */
+	 *  options: scale, center: [lon, lat], yozora(layer, props, type) for data that is not in the yozora schema,
+	 *  style: a table of colours (nightsky.js), renderer(canvas, again): makes what draws, or a Promise of it (globe.js) */
 	static async open(canvas, urls, options = {}) {
-		return new Ecu(canvas, await Promise.all([urls].flat().map((u) => Equat.open(u, !!options.yozora))), options);
+		const files = await Promise.all([urls].flat().map((u) => Equat.open(u, !!options.yozora)));
+		if (!files.length) throw new Error("ecu: no .equat file was given.");
+		let map;
+		const again = () => map?.go({});
+		return (map = new Ecu(canvas, files, options, await (options.renderer?.(canvas, again) ?? new Globe(canvas, again))));
 	}
 
+	#style;
 	#cells = new Map();     // cell key -> { tiles, done, used }: the finest tile of each file, none under a full cover
 	#tiles = new Map();     // tile key -> Promise of a decoded tile
 	#shown = [];            // the tiles of the last complete picture, one list per file, kept while the new one loads
@@ -34,17 +41,24 @@ export class Ecu {
 	#down = new Map(); #glide = null;   // the fingers on the map; the way left after a flick
 	#on = {}; #off = new AbortController();
 
-	constructor(canvas, files, { scale = 25000, center = files.at(-1)?.center, yozora } = {}) {
-		if (!files.length) throw new Error("ecu: no .equat file was given.");
+	constructor(canvas, files, { scale = 25000, center = files.at(-1)?.center, yozora, style = nightsky }, globe) {
 		this.canvas = canvas; this.files = files; this.yozora = yozora;
 		this.range = scaleRange(Math.min(...files.map((f) => f.minOrder)), Math.max(...files.map((f) => f.maxOrder)));
-		this.globe = new Globe(canvas);
+		this.globe = globe;
 		this.names = names(canvas);
 		this.#note();
+		this.style = style;
 		this.#input();
 		this.go({ scale, center });
 	}
 
+	/** The colours. They may change at any time: nothing is read or decoded again */
+	get style() { return this.#style; }
+	set style(colors) {
+		this.#style = style(colors);
+		this.note.style.color = colors.note; this.note.style.setProperty("--ecu", colors.ground);
+		this.#draw();
+	}
 	get view() { return { scale: this.at.scale, center: [this.at.lon, this.at.lat] }; }
 	/** cells on the screen, requests and bytes since open, ms from the last move to the complete picture (null until then).
 	 *  files: the same for each file, bottom first; its cells are those it has a tile for. */
@@ -77,8 +91,8 @@ export class Ecu {
 	#draw() { if (!this.#off.signal.aborted) this.#frame ||= requestAnimationFrame(() => { this.#frame = 0; this.#render(); }); }
 
 	#render() {
-		const cv = this.canvas, w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), gl = this.globe.gl;
-		if (!w || !h || gl.isContextLost()) return;
+		const cv = this.canvas, w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+		if (!w || !h || this.globe.lost) return;
 		if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
 		const now = performance.now();
 		if (this.#glide) this.#slide(now);
@@ -100,11 +114,11 @@ export class Ecu {
 		});
 		const here = cells.map((c) => this.#cells.get(c.key)).filter(ready), done = here.length === cells.length;
 		const tiles = this.files.map((_, i) => [...new Set([...(done ? [] : this.#shown[i] ?? []), ...here.map((s) => s.tiles[i])])].filter((t) => t && this.globe.has(t)));
-		this.globe.draw(cam, tiles, scale, dpr, GROUND, SKY);
+		this.globe.draw(cam, tiles, scale, dpr, this.#style);
 		if (done) this.#shown = tiles; else if (!this.#loading) this.#draw();
 		// at a new order the old names stay until the new picture is complete, like the picture itself
 		if (done || order === this.#names.order) this.#names = { order, list: cells.flatMap((c) => (this.#cells.get(c.key)?.tiles ?? []).flatMap((t) => (t ? namesIn(t, c) : [])).reverse()) };
-		this.names(cam, scale, dpr, this.#names.list, zooming);
+		this.names(cam, scale, dpr, this.#names.list, zooming, this.#style);
 
 		trim(this.#cells, 400, this.#count);
 		if (zooming) { clearTimeout(this.#timer); this.#timer = setTimeout(() => this.#draw(), REST); }
@@ -156,16 +170,16 @@ export class Ecu {
 	/** Over the canvas: the numbers (open with the dial), the dial, the scale button, the attribution */
 	#note() {
 		// plates with no light through them: names of the map lie under them
-		const plate = ";width:fit-content;border-radius:4px;background:rgb(" + GROUND + ")", box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
+		const plate = ";width:fit-content;border-radius:4px;background:var(--ecu)", box = (this.note = document.createElement("div")), parent = this.canvas.parentElement;
 		if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
 		box.className = "ecu-note";
-		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:10px/1.5 system-ui,sans-serif;color:rgb(176,184,177);pointer-events:none";
+		box.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:10px/1.5 system-ui,sans-serif;pointer-events:none";
 		this.gauge = box.appendChild(document.createElement("div"));
 		this.gauge.style.cssText = "padding:4px 8px;white-space:pre-line;font-variant-numeric:tabular-nums" + plate;
 		this.gauge.hidden = true;
 		const row = box.appendChild(document.createElement("div"));
 		// the size of MapLibre's NavigationControl: 29 px, one plate, a thin line between the buttons. The colours stay under those of the map
-		row.style.cssText = "display:flex;margin:6px 0;box-shadow:0 0 0 1px rgba(255,255,255,.12)" + plate;
+		row.style.cssText = "display:flex;margin:6px 0;box-shadow:0 0 0 1px rgba(128,128,128,.3)" + plate;
 		const button = (onclick) => {
 			const b = row.appendChild(document.createElement("button"));
 			b.type = "button"; b.onclick = onclick;
@@ -175,7 +189,7 @@ export class Ecu {
 		this.dial = dial(button((e) => { e.currentTarget.ariaExpanded = !(this.gauge.hidden = !this.gauge.hidden); this.#draw(); }));
 		this.button = button(() => this.go({ scale: roundScale(this.at.scale) }));
 		this.button.title = "Go to the nearest round scale";
-		this.button.style.cssText += "padding:0 8px;border-left:1px solid rgba(255,255,255,.12);border-radius:0 4px 4px 0";
+		this.button.style.cssText += "padding:0 8px;border-left:1px solid rgba(128,128,128,.3);border-radius:0 4px 4px 0";
 		// some bundles write their attribution as HTML: show its text only
 		const credit = box.appendChild(document.createElement("div"));
 		credit.style.cssText = "padding:0 8px" + plate;
@@ -233,8 +247,6 @@ export class Ecu {
 		});
 		listen("wheel", (e) => { e.preventDefault(); this.#drag(e.offsetX, e.offsetY, e.offsetX, e.offsetY, Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.002))); });
 		listen("dblclick", (e) => this.#drag(e.offsetX, e.offsetY, e.offsetX, e.offsetY, 0.5));
-		listen("webglcontextlost", (e) => e.preventDefault());
-		listen("webglcontextrestored", () => { this.globe = new Globe(cv); this.#shown = []; this.#touch(); });
 		this.sizes = new ResizeObserver(() => this.#touch());
 		this.sizes.observe(cv);
 	}
