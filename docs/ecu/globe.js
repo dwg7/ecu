@@ -8,7 +8,7 @@
 // Lines: one instance for each segment, its width in screen px.
 
 import { A, ecef, faceToLonLat } from "./hpx.js";
-import { STACK } from "./nightsky.js";
+import { AREA as AREAS } from "./yozora.js";
 import { PX, pick, toView } from "./view.js";
 
 const SEG = 16, W = SEG + 1;
@@ -50,14 +50,28 @@ void main() {
 	o = vec4(u_color.rgb, c);   // the alpha picks the samples (alpha to coverage)
 }`];
 
-const COLORS = new Map(STACK.map(({ color }) => { const v = color.match(/[\d.]+/g).map(Number); return [color, [v[0] / 255, v[1] / 255, v[2] / 255, v[3] ?? 1]]; }));
+const colors = new Map();
+/** "rgb(…)" -> four numbers from 0 to 1 */
+const rgba = (c) => {
+	if (!colors.has(c)) { const v = c.match(/[\d.]+/g).map(Number); colors.set(c, [v[0] / 255, v[1] / 255, v[2] / 255, v[3] ?? 1]); }
+	return colors.get(c);
+};
 
+/** The renderer. ecu.js uses only this of it: lost, has, add, draw, close (documents/notes/interfaces.md) */
 export class Globe {
 	#tiles = new Map();   // tile -> its buffers, the least used first
+	#off = new AbortController();
 
-	constructor(canvas) {
-		const gl = (this.gl = canvas.getContext("webgl2", { antialias: true, alpha: false, depth: false, stencil: true }));
-		if (!gl) throw new Error("ecu: WebGL2 is not available in this browser.");
+	/** again: called when the picture was lost and must be drawn again */
+	constructor(canvas, again) {
+		this.gl = canvas.getContext("webgl2", { antialias: true, alpha: false, depth: false, stencil: true });
+		if (!this.gl) throw new Error("ecu: WebGL2 is not available in this browser.");
+		this.#init();
+		canvas.addEventListener("webglcontextlost", (e) => e.preventDefault(), this.#off);
+		canvas.addEventListener("webglcontextrestored", () => { this.#tiles.clear(); this.#init(); again(); }, this.#off);
+	}
+	#init() {
+		const gl = this.gl;
 		[this.area, this.line, this.globe] = [AREA, LINE, GLOBE].map((src) => {
 			const p = gl.createProgram();
 			src.forEach((text, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); });
@@ -73,6 +87,7 @@ export class Globe {
 		this.soft = gl.getParameter(gl.SAMPLES) > 1 ? gl.SAMPLE_ALPHA_TO_COVERAGE : gl.BLEND;
 	}
 
+	get lost() { return this.gl.isContextLost(); }
 	has(t) { return this.#tiles.has(t); }
 	/** One tile -> one buffer of points [x, y, z, metres along the line], one of fans, and where each style and rank is in them */
 	add(t) {
@@ -89,9 +104,9 @@ export class Globe {
 			for (let k = 0; k < 3; k++) V[v++] = (grid[i][k] * (1 - fx) + grid[i + 1][k] * fx) * (1 - fy) + (grid[i + W][k] * (1 - fx) + grid[i + W + 1][k] * fx) * fy - ctr[k];
 			V[v++] = d;
 		};
-		for (const key of ["ground", ...new Set(STACK.map((s) => s.key))]) {
-			if (!features[key]) continue;
-			const area = key === "ground" || !STACK.find((s) => s.key === key).width;
+		for (const key of Object.keys(features)) {
+			if (key === "label") continue;
+			const area = AREAS.test(key);
 			groups[key] = new Map();
 			for (const [rank, list] of features[key]) {
 				const from = area ? I.length : v / 4;
@@ -123,6 +138,7 @@ export class Globe {
 	/** Free the memory but keep the canvas's context, so that another map can open on the same canvas */
 	close() {
 		const gl = this.gl;
+		this.#off.abort();
 		for (const [t, g] of this.#tiles) this.#drop(t, g);
 		for (const { p } of [this.area, this.line, this.globe]) gl.deleteProgram(p);
 		gl.deleteVertexArray(this.blank);
@@ -130,11 +146,11 @@ export class Globe {
 	}
 
 	/** files: one list of tiles (added before) for each .equat, bottom first */
-	draw(cam, files, scale, dpr, ground, sky) {
+	draw(cam, files, scale, dpr, style) {
 		const gl = this.gl, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, { east: e, north: n, up: u } = cam, core = toView(cam, [0, 0, 0]);
-		const full = [[0, 0], [cam.w, 0], [0, cam.h], [cam.w, cam.h]].every(([x, y]) => pick(cam, x, y)), plain = [...ground.map((c) => c / 255), 1];
+		const full = [[0, 0], [cam.w, 0], [0, cam.h], [cam.w, cam.h]].every(([x, y]) => pick(cam, x, y)), plain = rgba(style.ground);
 		gl.viewport(0, 0, w, h);
-		gl.clearColor(...(full ? plain : sky.map((c) => c / 255)), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+		gl.clearColor(...(full ? plain : rgba(style.sky))); gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 		for (const s of [this.area, this.line, this.globe]) {
 			gl.useProgram(s.p);
 			gl.uniformMatrix3fv(s.rot, false, [e[0], n[0], u[0], e[1], n[1], u[1], e[2], n[2], u[2]]);
@@ -182,12 +198,12 @@ export class Globe {
 		for (const tiles of files) [...new Set(tiles.map((t) => t.order))].sort((a, b) => a - b).forEach((order, i) => {
 			const on = tiles.filter((t) => t.order === order).map((t) => { const g = this.#tiles.get(t); return [g, toView(cam, g.ctr)]; });
 			if (i) areas(on, "ground", plain);   // finer tiles hide the coarser ones of their file
-			for (const { key, color, width, dash, from } of STACK) {
+			for (const { key, color, width, dash, from } of style.stack) {
 				if (from < scale) continue;
-				if (!width) { areas(on, key, COLORS.get(color)); continue; }
+				if (!width) { areas(on, key, rgba(color)); continue; }
 				for (const rank of [...new Set(on.flatMap(([g]) => [...(g.groups[key]?.keys() ?? [])]))].sort((a, b) => a - b)) {
 					const px = width(rank, scale);
-					if (px) lines(on, key, rank, COLORS.get(color), px, dash);
+					if (px) lines(on, key, rank, rgba(color), px, dash);
 				}
 			}
 		});

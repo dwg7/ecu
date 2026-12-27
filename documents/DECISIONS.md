@@ -92,6 +92,15 @@ Newest last. Each one says what and why.
     2D canvas and pasted on the globe; in a zoom it was stretched, and painted again at the rest. Now the points of a tile go to the GPU once, and
     the widths are right during a zoom too. One renderer less. Areas go through the stencil, so no triangulation. Each tile is drawn whole and once; a finer tile
     hides the coarser one of its file with a square of ground. Line ends are round. WebGPU gives nothing more here: notes/webgpu.md. The trial and its numbers: notes/direct.md.
+36. **The colours can change, over the yozora schema** (hfu, 2026-12-27; this replaces "no choice of style" of the brief). A style is a table of 14 colours:
+    `nightsky.js`, `starlight.js`. Order, widths and scales stay in `style.js`, because the two styles of dwg7/mix have the same 46 layers and differ in their colours
+    only. The browser test compares the tables with mix. Three colours are ecu's own: `sky`, `road` (31) and `note`; those of starlight are **for hfu to confirm.**
+37. **No MapLibre styles.** The expression evaluator of `@maplibre/maplibre-gl-style-spec` 27.7.0 alone is 24.3 KB with gzip, as much as all of ecu without its MLT decoder.
+    A style may also ask for any property, and ecu drops all but `rank` and `name` when it decodes.
+38. **The renderer can change, once, when a map opens** (hfu, 2026-12-27): `renderer(canvas, again)`. A canvas keeps its kind of context for life, so there is no later change.
+    ecu ships one, `Globe` with WebGL2. WebGPU waits for work that needs compute shaders (notes/webgpu.md). A lost context is now the renderer's own matter.
+39. **Tilted 3D and dorayaki belong to [maplibre-gl-equaltiles](https://github.com/dwg7/maplibre-gl-equaltiles), not to ecu**, for now (hfu, 2026-12-27). ecu looks straight down,
+    has no depth buffer, and takes one order for one scale; its size comes from that. Other contents, such as images and elevation, have an interface on paper only: notes/interfaces.md.
 
 ## Known limits
 

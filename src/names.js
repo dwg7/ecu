@@ -2,17 +2,16 @@
 // They lie level on a canvas of their own over the globe: a cell is turned on the screen, and it would cut them at its edge.
 
 import { ecef, faceToLonLat } from "./hpx.js";
-import { NAME, nameFrom } from "./nightsky.js";
 import { toScreen } from "./view.js";
 
 /** Of names that touch, keep the higher rank; of the same rank, the one that is on the map already, then the first.
  *  A new name needs more air than one that stays. So nothing blinks while the map moves.
  *  list: [{ text, rank, x, y, w }] in px, x and y the middle. before: Set of the texts on the map. */
-export function choose(list, before) {
+export function choose(list, before, size) {
 	const out = [], old = (a) => before.has(a.text);
 	for (const a of list.sort((a, b) => b.rank - a.rank || old(b) - old(a))) {
 		const gap = old(a) ? 2 : 6;
-		if (out.every((b) => Math.abs(a.x - b.x) >= (a.w + b.w) / 2 + gap || Math.abs(a.y - b.y) >= NAME.size + gap)) out.push(a);
+		if (out.every((b) => Math.abs(a.x - b.x) >= (a.w + b.w) / 2 + gap || Math.abs(a.y - b.y) >= size + gap)) out.push(a);
 	}
 	return out;
 }
@@ -37,7 +36,7 @@ export function names(canvas) {
 	let before = new Set();
 	over.className = "ecu-names";
 	canvas.after(over);
-	const draw = (cam, scale, dpr, list, zooming) => {
+	const draw = (cam, scale, dpr, list, zooming, { name: NAME, nameFrom }) => {
 		const { width, height } = canvas, { w, h, C } = cam;
 		if (over.width !== width || over.height !== height) {
 			over.width = width; over.height = height;
@@ -56,7 +55,7 @@ export function names(canvas) {
 			const [x, y] = toScreen(cam, P), wide = (f.wide ??= g.measureText(f.name).width);
 			if (Math.abs(x - w / 2) < (w + wide) / 2 && y > -NAME.size && y < h + NAME.size) near.push({ text: f.name, rank: f.rank, x, y, w: wide });
 		}
-		const now = choose(near, before), px = (v) => Math.round(v * dpr) / dpr;   // whole device px keep the letters sharp
+		const now = choose(near, before, NAME.size), px = (v) => Math.round(v * dpr) / dpr;   // whole device px keep the letters sharp
 		for (const a of now) { g.strokeText(a.text, px(a.x), px(a.y)); g.fillText(a.text, px(a.x), px(a.y)); }
 		before = new Set(now.map((a) => a.text));
 	};

@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { BASE, STACK, keyOf } from "../src/nightsky.js";
+import { nightsky } from "../src/nightsky.js";
+import { starlight } from "../src/starlight.js";
+import { style } from "../src/style.js";
+import { AREA, BASE, keyOf } from "../src/yozora.js";
 import { fromHash, toHash } from "../docs/hash.js";
 
 const src = new URL("../src/", import.meta.url), docs = new URL("../docs/ecu/", import.meta.url);
@@ -19,8 +22,16 @@ test("the library is at most 45 KB with gzip", (t) => {
 	assert.ok(sum <= 45000, `${sum}`);
 });
 
+test("styles differ in their colours only, and a colour that is missing is named", () => {
+	const shape = (c) => style(c).stack.map(({ key, width, from }) => [key, width?.(0.5, 5000), from]);
+	assert.deepEqual(Object.keys(starlight), Object.keys(nightsky));
+	assert.deepEqual(shape(starlight), shape(nightsky));
+	for (const { key, width } of style(nightsky).stack) assert.equal(AREA.test(key), !width, key);
+	assert.throws(() => style({ ...nightsky, water: undefined }), /"water"/);
+});
+
 test("features find their place in the style", () => {
-	const keys = new Set(STACK.map((s) => s.key));
+	const keys = new Set(style(nightsky).stack.map((s) => s.key));
 	const of = (plane, c, more, type = 1) => keyOf({ plane, class: c, ...more }, type);
 	assert.equal(of("transport", "road", { state: "surface" }), "road0");
 	assert.equal(of("transport", "road", { state: "bridge", level: 5 }), "road2");
@@ -35,7 +46,7 @@ test("features find their place in the style", () => {
 });
 
 test("a road is one line while it is thin, and two edges when it is wide", () => {
-	const [edges, inside] = STACK.filter((s) => s.key === "road0").map((s) => s.width);
+	const [edges, inside] = style(nightsky).stack.filter((s) => s.key === "road0").map((s) => s.width);
 	for (const scale of [3e7, 1e5, 25000]) for (const rank of [0.1, 0.5, 1]) { assert.equal(inside(rank, scale), 0); assert.ok(edges(rank, scale) <= 3); }
 	for (const rank of [0.3, 1]) assert.ok(Math.abs(edges(rank, 500) - inside(rank, 500) - 1.6) < 1e-9);
 	for (let s = 30000, old = 0; s > 200; s /= 1.02) { const w = edges(0.9, s); assert.ok(w > old && inside(0.9, s) < w); old = w; }

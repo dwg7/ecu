@@ -45,6 +45,12 @@ On the map, at the bottom left:
 - the scale, `1:23,456`. A click goes to the nearest round scale: 1, 2, 2.5 or 5 times a power of ten.
 - the attribution of every open file, always.
 
+`map.style = starlight` changes the colours at the next frame; nothing is read again. A style is a table of colours, and only that:
+[nightsky.js](src/nightsky.js) (dark, used when you name none) and [starlight.js](src/starlight.js) (light). Give one at the start with `{ style: starlight }`. The button on
+[towns over the world](https://dwg7.github.io/ecu/stack.html) shows it.
+
+![Tallinn in nightsky and in starlight](documents/img/starlight.jpg)
+
 Names come from the points of the `label` plane. Where two touch, the one with the higher `rank` stays. While the scale changes,
 names only go; new ones come when the hand rests. They lie on a canvas of their own (`.ecu-names`) right after yours.
 
@@ -63,9 +69,10 @@ ecu does few things, on purpose.
 
 - Input: `.equat` files, vector, MLT, authalic latitude, WGS84 or GRS80. Not the form with 12 PMTiles files, not MVT,
   images or elevation, not geodetic bundles. It refuses those and says why.
-- View: straight down, north up. No tilt, no rotation, no zoom levels, no Mercator.
-- Style: one, with ground, water, green, roads, rails, buildings, boundaries and names, in the colours of nightsky. No MapLibre
-  styles, no choice.
+- View: straight down, north up. No tilt, no rotation, no zoom levels, no Mercator. For tilted 3D,
+  see [maplibre-gl-equaltiles](https://github.com/dwg7/maplibre-gl-equaltiles).
+- Style: ground, water, green, roads, rails, buildings, boundaries and names. The colours can change; the order and the widths cannot. No MapLibre
+  styles.
 - Names: points only, level, in one size, in the fonts of the system. No text along a line, no icons, no vertical writing.
 
 ## Try and test

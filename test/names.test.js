@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { choose, namesIn } from "../src/names.js";
 import { faceToLonLat, ecefToLonLat } from "../src/hpx.js";
 
-const name = (text, rank, x, y = 0) => ({ text, rank, x, y, w: 40 }), texts = (list, before = []) => choose(list, new Set(before)).map((a) => a.text);
+const name = (text, rank, x, y = 0) => ({ text, rank, x, y, w: 40 }), texts = (list, before = []) => choose(list, new Set(before), 12).map((a) => a.text);
 
 test("of names that touch, the higher rank stays, then the one on the map, then the first", () => {
 	assert.deepEqual(texts([name("a", 0.3, 0), name("b", 0.5, 20), name("c", 0.3, 100)]), ["b", "c"]);
@@ -15,7 +15,7 @@ test("of names that touch, the higher rank stays, then the one on the map, then 
 test("a name on the map does not blink when the gap trembles", () => {
 	let before = new Set(["a", "b"]);
 	for (const x of [46, 44, 46, 43, 47]) {
-		before = new Set(choose([name("a", 0.3, 0), name("b", 0.3, x)], before).map((a) => a.text));
+		before = new Set(choose([name("a", 0.3, 0), name("b", 0.3, x)], before, 12).map((a) => a.text));
 		assert.equal(before.size, 2);
 	}
 	assert.deepEqual(texts([name("a", 0.3, 0), name("b", 0.3, 44)], ["a"]), ["a"], "a new one needs more air");

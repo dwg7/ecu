@@ -221,6 +221,54 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 		assert.deepEqual(r.blinks, []);
 		await settled(page);
 	}
+
+	// other colours: the next frame has them, and nothing is read, decoded or sent to the GPU again
+	await page.goto(base + "stack.html#S10000/59.4370/24.7454"); await settled(page);
+	const look = () => page.evaluate(() => new Promise((ok) => {
+		const g = map.globe, { add, draw } = g, n = { adds: 0, draws: 0 };
+		g.add = (...a) => { n.adds++; add.apply(g, a); };
+		g.draw = (...a) => { draw.apply(g, a); n.draws++; n.pixel = new Uint8Array(4); g.gl.readPixels(5, g.gl.drawingBufferHeight >> 1, 1, 1, g.gl.RGBA, g.gl.UNSIGNED_BYTE, n.pixel); };
+		const { requests } = map.stats;
+		document.getElementById("colors").click();
+		setTimeout(() => { delete g.add; delete g.draw; ok({ ...n, pixel: Math.max(...n.pixel.slice(0, 3)), requests: map.stats.requests - requests, plate: getComputedStyle(document.querySelector(".ecu-note").lastChild).backgroundColor }); }, 500);
+	}));
+	await page.screenshot({ path: `${out}/${name}-nightsky.png` });
+	const light = await look();
+	await page.screenshot({ path: `${out}/${name}-starlight.png` });
+	const dark = await look();
+	console.log(name, "colours", JSON.stringify({ light, dark }));
+	assert.deepEqual([light.adds, light.draws, light.requests, light.plate], [0, 1, 0, "rgb(255, 255, 255)"]);
+	assert.deepEqual([dark.adds, dark.draws, dark.requests, dark.plate], [0, 1, 0, "rgb(47, 58, 48)"]);
+	assert.ok(light.pixel > dark.pixel);
+	await page.evaluate(() => { map.style = { ...map.style, sky: "red" }; }).then(() => assert.fail("a wrong colour is refused"), (e) => assert.match(e.message, /no rgb\(…\) colour for "sky"/));
+
+	// the colours are those of mix, but for the three that are ecu's own
+	const differ = await page.evaluate(async () => {
+		const LAYER = { ground: "background", water: "1-zone-water", landcover: "1-zone-landcover", river: "3-stream-river", boundary: "4-boundary", line: "5-rail-L0", faint: "5-road-tunnel-L0", edge: "5-road-edge", building: "6-building-fill-L0", text: "9-label-text", halo: "9-label-text" };
+		const out = [];
+		for (const name of ["nightsky", "starlight"]) {
+			const ours = (await import(`./ecu/${name}.js`))[name], { layers } = await (await fetch(`https://raw.githubusercontent.com/dwg7/mix/fc450b3/styles/yozora-${name}.json`)).json();
+			for (const [key, id] of Object.entries(LAYER)) {
+				const { type, paint } = layers.find((l) => l.id === id), theirs = paint[{ background: "background-color", fill: "fill-color", line: "line-color", symbol: key === "halo" ? "text-halo-color" : "text-color" }[type]];
+				if (theirs !== ours[key]) out.push([name, key, ours[key], theirs]);
+			}
+		}
+		return out;
+	});
+	assert.deepEqual(differ, []);
+
+	// another renderer: the page gives a function, here one that wraps ecu's own and is ready later
+	const calls = await page.evaluate(async () => {
+		const cv = map.canvas, { Ecu } = await import("./ecu/ecu.js"), { Globe } = await import("./ecu/globe.js"), calls = new Set();
+		map.close();
+		const renderer = async (canvas, again) => new Proxy(new Globe(canvas, again), { get(g, k) { calls.add(k); const v = Reflect.get(g, k, g); return typeof v === "function" ? v.bind(g) : v; } });
+		const { yozora } = await import("./bvmap.js");
+		window.map = await Ecu.open(cv, ["data/sapporo.equat"], { scale: 10000, yozora, renderer });
+		await new Promise((ok) => map.on("settle", ok));
+		map.close();
+		return [...calls].filter((k) => k !== "then").sort();
+	});
+	assert.deepEqual(calls, ["add", "close", "draw", "has", "lost"], "all that ecu uses of a renderer");
 	assert.deepEqual(noise, []);
 	await context.close();
 }

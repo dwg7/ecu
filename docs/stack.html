@@ -11,10 +11,13 @@
 <a href="#S8000/43.0619/141.3556">Sapporo</a>
 <a href="#S8000/59.4375/24.7460">Tallinn</a>
 <a href="#S5000/60.1635/24.9530">Helsinki</a>
+<button id="colors" type="button">Light</button>
 </nav></section>
 <p id="error" role="alert"></p>
 <script type="module">
 import { Ecu } from "./ecu/ecu.js";
+import { nightsky } from "./ecu/nightsky.js";
+import { starlight } from "./ecu/starlight.js";
 import { camera, cellAt, select } from "./ecu/view.js";
 import { drawCells } from "./cells.js";
 import { fromHash, toHash } from "./hash.js";
@@ -27,6 +30,13 @@ try {
 	map.on("settle", () => history.replaceState(null, "", toHash(map.view)));
 	map.on("error", (e) => console.warn(e.message));
 	addEventListener("hashchange", () => { const v = fromHash(location.hash); if (v) map.go(v); });
+
+	// other colours, the same tiles
+	document.getElementById("colors").onclick = (e) => {
+		const light = document.body.classList.toggle("light");
+		map.style = light ? starlight : nightsky;
+		e.target.textContent = light ? "Dark" : "Light";
+	};
 
 	// lines around the cells that the towns have
 	const towns = map.files.slice(1), has = new Set();
