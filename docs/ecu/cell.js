@@ -4,12 +4,21 @@
 //
 // MLT bytes -> features sorted by style.
 
-import { decodeTile } from "./vendor/mlt.js";
+import { decodeTile, extra } from "./vendor/mlt.js";
 import { AREA, BASE, keyOf } from "./yozora.js";
 
 /** MLT bytes -> { style key: Map(rank -> [{ box, parts, name }]) }. Coordinates are 0..1 over the tile, y to the north-west.
  *  `yozora(layer, props, type)` may turn other data into yozora properties (null drops the feature). */
-export function decode(bytes, yozora) {
+export async function decode(bytes, yozora) {
+	try { return features(bytes, yozora); } catch (e) {
+		if (e !== extra) throw e;
+	}
+	// this tile is packed with FastPFOR, which few files use: get that part of the decoder, and start again
+	Object.assign(extra, await import("./vendor/mlt-fastpfor.js"));
+	return features(bytes, yozora);
+}
+
+function features(bytes, yozora) {
 	const out = {};
 	for (const table of decodeTile(bytes, undefined, true, true)) {
 		const s = 1 / (table.extent || 4096);

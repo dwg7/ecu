@@ -25,6 +25,9 @@ const map = await Ecu.open(document.getElementById("map"), ["world.equat", "town
 </script>
 ```
 
+A browser finds the modules one after the other. To save that time, name them in the head of your page with `<link rel="modulepreload">`, as
+[docs/index.html](docs/index.html) does. If your site has a bundler, such as Vite, it needs no setting and no such lines.
+
 Give as many files as you like: the first is at the bottom, the last on top. Where the ground, water and green areas of a
 file leave no gap, ecu does not read the files under it. If one file cannot be drawn, `open` fails and says which and why.
 
@@ -102,7 +105,7 @@ What we wrote is [CC0-1.0](LICENSE). These parts keep their own license:
 | Files | License |
 |---|---|
 | `src/hpx.js`, `src/view.js`, `src/globe.js`, `src/cell.js`, `src/ecu.js` | MIT, © 2026 Kenji Yoshida ([text](LICENSES/equaltiles-MIT.txt)) |
-| `src/vendor/mlt.js` | MIT or Apache-2.0, with an ISC part ([text](LICENSES/LICENSE-mlt.txt)) |
+| `src/vendor/` | MIT or Apache-2.0, with an ISC part ([text](LICENSES/LICENSE-mlt.txt)) |
 | `docs/data/` | See [ATTRIBUTION.md](docs/data/ATTRIBUTION.md) |
 
 `docs/ecu/` is a copy of `src/`, with the same licenses.
