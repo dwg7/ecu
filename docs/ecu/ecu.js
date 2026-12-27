@@ -34,6 +34,7 @@ export class Ecu {
 	#style;
 	#cells = new Map();     // cell key -> { tiles, done, used }: the finest tile of each file, none under a full cover
 	#tiles = new Map();     // tile key -> Promise of a decoded tile
+	#drawn = [];            // the tiles handed to the renderer in its last frame
 	#shown = [];            // the tiles of the last complete picture, one list per file, kept while the new one loads
 	#names = { order: -1, list: [] };   // the names to show, of one order
 	#frame = 0; #timer = 0; #loading = 0; #count = 0; #visible = [];
@@ -60,6 +61,10 @@ export class Ecu {
 		this.#draw();
 	}
 	get view() { return { scale: this.at.scale, center: [this.at.lon, this.at.lat] }; }
+	/** Copy the tile addresses of the last frame, in file order from bottom to top. */
+	drawnTiles() {
+		return this.#drawn.map((tiles) => tiles.map(({ order, face, ix, iy }) => ({ order, face, ix, iy })));
+	}
 	/** cells on the screen, requests and bytes since open, ms from the last move to the complete picture (null until then).
 	 *  files: the same for each file, bottom first; its cells are those it has a tile for. */
 	get stats() {
@@ -83,6 +88,7 @@ export class Ecu {
 		this.#off.abort(); this.sizes.disconnect(); this.note.remove(); this.names.close();
 		cancelAnimationFrame(this.#frame); clearTimeout(this.#timer);
 		this.globe.close();
+		this.#drawn = [];
 	}
 
 	#emit(name, v) { for (const fn of this.#on[name] ?? []) fn(v); }
@@ -115,6 +121,7 @@ export class Ecu {
 		const here = cells.map((c) => this.#cells.get(c.key)).filter(ready), done = here.length === cells.length;
 		const tiles = this.files.map((_, i) => [...new Set([...(done ? [] : this.#shown[i] ?? []), ...here.map((s) => s.tiles[i])])].filter((t) => t && this.globe.has(t)));
 		this.globe.draw(cam, tiles, scale, dpr, this.#style);
+		this.#drawn = tiles;
 		if (done) this.#shown = tiles; else if (!this.#loading) this.#draw();
 		// at a new order the old names stay until the new picture is complete, like the picture itself
 		if (done || order === this.#names.order) this.#names = { order, list: cells.flatMap((c) => (this.#cells.get(c.key)?.tiles ?? []).flatMap((t) => (t ? namesIn(t, c) : [])).reverse()) };

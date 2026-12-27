@@ -118,6 +118,11 @@ Newest last. Each one says what and why.
 45. **The site's palette can be shared in a link** (hfu, 2026-12-27). The page uses the ecu colour tables, also for the controls.
     Changing the palette draws one frame with the same files.
 
+46. **The site's grid follows drawn tile addresses** (hfu, 2026-12-27). A tile can come from a coarser order or
+    the file below a town. `map.drawnTiles()` copies only the addresses handed to the renderer, one list per file.
+    The library keeps the frame's existing lists and makes no copies unless called. The site draws the grid only
+    while it is shown. The older demo grid still shows cells at its reference scale.
+
 ## Known limits
 
 - A name that is wider than the 64 px margin can come in at the edge of the screen when its cell does, and push out a name of lower rank.

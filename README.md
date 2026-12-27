@@ -1,5 +1,7 @@
 # ecu
 
+**A lightweight .equat renderer**
+
 ecu draws [`.equat`](https://github.com/hfu/equat) files on a WebGL2 globe, one over the other. EqualTiles cells go
 straight onto the ellipsoid. Nothing is moved to Web Mercator.
 
@@ -36,6 +38,7 @@ file leave no gap, ecu does not read the files under it. If one file cannot be d
 | `map.view` | `{ scale, center }`. The scale is 1:n at the middle of the screen, with one CSS px = 0.28 mm |
 | `map.go({ scale, center })` | Move. Leave one out to keep it |
 | `map.stats` | `{ cells, requests, bytes, settledMs, files }`. `settledMs` is `null` until the picture is complete. `files` has `{ name, cells, requests, bytes }` for each file, bottom first |
+| `map.drawnTiles()` | The last frame's tile addresses as `{ order, face, ix, iy }`, grouped by file, bottom first. The page can call it on `draw` to mark the cells |
 | `map.on("draw", fn)` | The map was drawn: it moved, or a cell came in. For things on the page that follow the map |
 | `map.on("settle", fn)` | The map is at rest and the picture is complete. `fn` gets the stats |
 | `map.on("error", fn)` | A tile could not be read. ecu tries again at the next move |

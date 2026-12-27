@@ -60,6 +60,13 @@ try {
 		next.searchParams.set("style", light ? "starlight" : "nightsky");
 		history.replaceState(null, "", next);
 	};
+	const grid = document.getElementById("grid");
+	let toggle;
+	grid.onclick = async () => {
+		toggle ??= (await import("./cells.js")).tileGrid(map, grid, document.getElementById("tile-grid"), name);
+		toggle(grid.getAttribute("aria-pressed") !== "true");
+	};
+	if (address.searchParams.get("grid") === "1") await grid.onclick();
 	window.map = map;
 } catch (e) {
 	error.textContent = e.message;

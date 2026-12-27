@@ -136,13 +136,13 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	assert.match(await note.innerText(), /国土地理院/);
 	await page.evaluate(() => map.go({ scale: 10000 })); await settled(page);
 
-	// the needle: up while tiles are held back, a warning when they fail, at rest when a new move brings them
+	// the needle: use a fresh map so an earlier zoom cannot have cached the tiles to hold back.
+	await page.reload(); await settled(page);
 	const needle = () => dial.locator("[stroke-linecap]").evaluate((e) => e.style.transform), quiet = noise.length;
 	let fail; const held = new Promise((ok) => (fail = ok));
 	await page.route("**/*.equat", async (r) => { await held; await r.abort(); });
 	await page.evaluate(() => map.go({ scale: 3000, center: [141.345, 43.066] }));
-	await page.waitForTimeout(1000);
-	assert.match(await dial.getAttribute("title"), /^[1-9]\d* cells loading/);
+	await page.waitForFunction(() => /^[1-9]\d* cells loading/.test(document.querySelector(".ecu-note button").title));
 	assert.notEqual(await needle(), "rotate(0deg)");
 	await page.screenshot({ path: `${out}/${name}-loading.png` });
 	fail(); await settled(page);
