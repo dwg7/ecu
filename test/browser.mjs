@@ -16,7 +16,8 @@ const site = mkdtempSync(join(tmpdir(), "ecu-site-"));
 cpSync(new URL("../docs", import.meta.url), site, { recursive: true });
 const two = pair(readFileSync(join(site, "data/sapporo.equat")));
 for (const name of ["wide", "town"]) writeFileSync(join(site, "data", name + ".equat"), two[name]);
-const page0 = readFileSync(join(site, "index.html"), "utf8");
+const page0 = readFileSync(new URL("./sample.html", import.meta.url), "utf8")
+writeFileSync(join(site, "sample.html"), page0);
 writeFileSync(join(site, "two.html"), page0.replace('["data/sapporo.equat"]', '["data/wide.equat", "data/town.equat"]'));
 const server = await serve(site), base = `http://127.0.0.1:${server.address().port}/`;
 // same.html reads the published files of mix, so this test needs the network
@@ -41,14 +42,14 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	const { width, height } = page.viewportSize(), x = width / 2, y = height / 2;
 
 	for (const scale of [40000, 25000, 10000, 4000, 1000]) {
-		await page.goto(`${base}?${scale}#S${scale}/43.0687/141.3508`); await settled(page);
+		await page.goto(`${base}sample.html?${scale}#S${scale}/43.0687/141.3508`); await settled(page);
 		const s = await state(page);
 		assert.equal(s.scale, scale);
 		console.log(name, `1:${scale}`, `${s.cells} cells, ${s.requests} requests, ${s.bytes} bytes, ${s.settledMs} ms`);
 		await page.screenshot({ path: `${out}/${name}-${scale}.png` });
 	}
 
-	await page.goto(`${base}#S10000/43.0687/141.3508`); await page.reload(); await settled(page);
+	await page.goto(`${base}sample.html#S10000/43.0687/141.3508`); await page.reload(); await settled(page);
 	const a = await state(page);
 	if (name === "phone") {
 		const cdp = await context.newCDPSession(page), touch = (type, ...p) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });

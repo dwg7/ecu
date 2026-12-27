@@ -12,6 +12,7 @@ let map;
 async function color(light) {
 	const style = light ? (await import("./ecu/starlight.js")).starlight : nightsky;
 	document.body.classList.toggle("light", light);
+	document.getElementById("home").href = light ? "./?style=starlight" : "./";
 	colors.textContent = light ? "starlight" : "nightsky";
 	colors.setAttribute("aria-label", light ? "Switch to nightsky" : "Switch to starlight");
 	if (map) map.style = style;
