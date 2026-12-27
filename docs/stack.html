@@ -33,9 +33,10 @@ import { starlight } from "./ecu/starlight.js";
 import { camera, cellAt, select } from "./ecu/view.js";
 import { drawCells } from "./cells.js";
 import { fromHash, toHash } from "./hash.js";
+import { world } from "./catalog.js";
 
 // The first is at the bottom. All of them are baked by dwg7/mix
-const FILES = ["osm-world-1", "bvmap-sapporo-7", "etak-tallinn-4", "mtk-helsinki-5"].map((f) => `https://data.source.coop/smartmaps/foil4gr1/mix/${f}.equat`);
+const FILES = [world.bundle, ...["bvmap-sapporo-7", "etak-tallinn-4", "mtk-helsinki-5"].map((f) => `https://data.source.coop/smartmaps/foil4gr1/mix/${f}.equat`)];
 const start = { scale: 60000000, center: [85, 50] };
 try {
 	const map = await Ecu.open(document.getElementById("map"), FILES, { ...start, ...fromHash(location.hash) });

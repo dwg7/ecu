@@ -43,3 +43,5 @@ has is in mix, `documents/runs/town-bundles-mlt.md`), and 5 with `osm-world-1`. 
    none. No part of town has a name. The streets do, but on `transport/road`, not as points of `label`. `overture-tallinn-4` has thousands of places with ranks, but it is 7.4 MB, not 1.0.
 10. **Numbers among the names.** `bvmap-sapporo-6` has `symbol-text` such as `22` (code 7201), which look like heights. On a map
     without symbols they read like road numbers. The plane `contour`, class `elevation-value`, seems the better place.
+11. **List the world archive in `places.json`.** Give the catalog an entry for the authalic MLT `.equat` world map,
+    with its name, URL and attribution. ecu can then replace its own world URL with the catalog entry.

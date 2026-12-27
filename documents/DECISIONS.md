@@ -111,6 +111,13 @@ Newest last. Each one says what and why.
     file: `import()` with the name written out. The pages name the first kind in `modulepreload`. Reasons and measurements: notes/modules.md.
 43. **FastPFOR is a module of its own.** dwg7/mix does not use it, other makers of MLT do. This took 5.4 KB off every map: 39.1 KB now.
 
+44. **The site reads the mix place catalog** (hfu, 2026-12-27). Both sites use the same names, default views and town files.
+    The map opens the world and at most one town, so the two Tallinn sources each have their own view. The old catalog
+    has no world archive entry, so one site constant supplies it. Convert the catalog zoom to a scale at the centre
+    with a 512 px Mercator tile and the 0.28 mm reference pixel. Keep the camera hash in the page.
+45. **The site's palette can be shared in a link** (hfu, 2026-12-27). The page uses the ecu colour tables, also for the controls.
+    Changing the palette draws one frame with the same files.
+
 ## Known limits
 
 - A name that is wider than the 64 px margin can come in at the edge of the screen when its cell does, and push out a name of lower rank.
