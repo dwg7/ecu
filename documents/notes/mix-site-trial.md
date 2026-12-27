@@ -45,3 +45,35 @@ no visible cells at these four start views. World coverage at
 other views is labelled separately when drawn.
 
 [Four places with the grid in both palettes](../img/mix-site-grid.jpg).
+
+## Front page and later work
+
+The stack is the main entry. The world-only map and individual
+source views are also linked. The front page reads the place
+catalog once and opens no tile archives. A scale hash on the
+old home address opens the stack at that view. In Chromium, the old
+`#S10000/59.4370/24.7454` link opened the four-file stack at
+1:10,000, preserving its centre and the selected palette.
+
+[Front page in both palettes](../img/mix-site-front.jpg).
+
+The planned coverage sequence after the France study is countrywide
+Estonia, then Greater Helsinki. mix bakes and publishes the new
+archives. ecu checks their drawing with the shared catalog.
+
+**Pending:** A quieter world layer would help distinguish the town
+from the base. A CSS filter on the current canvas changes both at once.
+Separate canvases would lose the current shared loading and occlusion.
+Revisit if the site can supply a small per-file colour change through
+the existing renderer interface with the same draws and tile reads.
+
+**Comparison view:** Keep the same renderer, palette, drawing order,
+and widths across ecu map views. Use one ecu view when both sources
+can be read and shown together. The current mix comparison uses
+MapLibre, which shares the named palettes but differs in widths,
+labels, and drawing order. A future comparison should demonstrate
+which visual differences come from the data.
+For a rendering report, use the same archive, cell order, centre, and scale
+in each view. First compare the decoded geometry and yozora attributes at
+the reported cell. Matching tiles with different pictures point to the
+viewer. A mismatch already in the tiles points back to mapping or baking.

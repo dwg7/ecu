@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="page.css">
 <body>
 <section><canvas id="map" role="img" aria-label="Map of the world with Sapporo, Tallinn and Helsinki"></canvas><canvas class="cells"></canvas><nav class="top">
+<a id="home" href="./">ecu</a>
 <a href="#S60000000/50.0000/85.0000">World</a>
 <a href="#S8000/43.0619/141.3556">Sapporo</a>
 <a href="#S8000/59.4375/24.7460">Tallinn</a>
@@ -33,13 +34,25 @@ import { starlight } from "./ecu/starlight.js";
 import { camera, cellAt, select } from "./ecu/view.js";
 import { drawCells } from "./cells.js";
 import { fromHash, toHash } from "./hash.js";
-import { world } from "./catalog.js";
+import { places, world } from "./catalog.js";
+import { pagePalette } from "./page-palette.js";
 
-// The first is at the bottom. All of them are baked by dwg7/mix
-const FILES = [world.bundle, ...["bvmap-sapporo-7", "etak-tallinn-4", "mtk-helsinki-5"].map((f) => `https://data.source.coop/smartmaps/foil4gr1/mix/${f}.equat`)];
+// The stack keeps one source per town. The one-town map offers every source.
+const ids = ["sapporo-bvmap", "tallinn-etak", "helsinki-mtk"];
 const start = { scale: 60000000, center: [85, 50] };
 try {
-	const map = await Ecu.open(document.getElementById("map"), FILES, { ...start, ...fromHash(location.hash) });
+	const light = new URLSearchParams(location.search).get("style") === "starlight";
+	document.body.classList.toggle("light", light);
+	pagePalette(light ? starlight : nightsky);
+	document.getElementById("colors").textContent = light ? "Dark" : "Light";
+	document.getElementById("home").href = light ? "./?style=starlight" : "./";
+	const catalog = await places();
+	const files = [world.bundle, ...ids.map((id) => {
+		const place = catalog.find((p) => p.id === id);
+		if (!place) throw new Error(`No place named ${id} in the mix catalog.`);
+		return place.bundle;
+	})];
+	const map = await Ecu.open(document.getElementById("map"), files, { ...start, ...fromHash(location.hash), style: light ? starlight : nightsky });
 	map.on("settle", () => history.replaceState(null, "", toHash(map.view)));
 	map.on("error", (e) => console.warn(e.message));
 	addEventListener("hashchange", () => { const v = fromHash(location.hash); if (v) map.go(v); });
@@ -48,7 +61,12 @@ try {
 	document.getElementById("colors").onclick = (e) => {
 		const light = document.body.classList.toggle("light");
 		map.style = light ? starlight : nightsky;
+		pagePalette(light ? starlight : nightsky);
 		e.target.textContent = light ? "Dark" : "Light";
+		document.getElementById("home").href = light ? "./?style=starlight" : "./";
+		const next = new URL(location.href);
+		next.searchParams.set("style", light ? "starlight" : "nightsky");
+		history.replaceState(null, "", next);
 	};
 
 	// lines around the cells that the towns have

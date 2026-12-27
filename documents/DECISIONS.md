@@ -123,6 +123,10 @@ Newest last. Each one says what and why.
     The library keeps the frame's existing lists and makes no copies unless called. The site draws the grid only
     while it is shown. The older demo grid still shows cells at its reference scale.
 
+47. **The front page gives the world and the places in mix one entrance** (hfu, 2026-12-27).
+    The stack is the main map entry. One-town and world-only views also use the same catalog. The front page
+    lists credits and reads no tiles. Old links with a scale hash open the stack at the same view.
+
 ## Known limits
 
 - A name that is wider than the 64 px margin can come in at the edge of the screen when its cell does, and push out a name of lower rank.
