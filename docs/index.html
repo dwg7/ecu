@@ -5,7 +5,11 @@
 <title>ecu · A prototype for the mix site</title>
 <link rel="stylesheet" href="front.css">
 <script>
-if (/^#s\d/i.test(location.hash)) location.replace("stack.html" + location.search + location.hash);
+function openStackHash() {
+	if (/^#s\d/i.test(location.hash)) location.replace("stack.html" + location.search + location.hash);
+}
+openStackHash();
+addEventListener("hashchange", openStackHash);
 document.documentElement.classList.toggle("light", new URLSearchParams(location.search).get("style") === "starlight");
 </script>
 <body>

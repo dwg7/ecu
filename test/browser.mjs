@@ -16,7 +16,7 @@ const site = mkdtempSync(join(tmpdir(), "ecu-site-"));
 cpSync(new URL("../docs", import.meta.url), site, { recursive: true });
 const two = pair(readFileSync(join(site, "data/sapporo.equat")));
 for (const name of ["wide", "town"]) writeFileSync(join(site, "data", name + ".equat"), two[name]);
-const page0 = readFileSync(new URL("./sample.html", import.meta.url), "utf8")
+const page0 = readFileSync(new URL("./sample.html", import.meta.url), "utf8");
 writeFileSync(join(site, "sample.html"), page0);
 writeFileSync(join(site, "two.html"), page0.replace('["data/sapporo.equat"]', '["data/wide.equat", "data/town.equat"]'));
 const server = await serve(site), base = `http://127.0.0.1:${server.address().port}/`;
@@ -40,6 +40,17 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/GPU stall due to ReadPixels/.test(m.text())) noise.push(m.text()); });
 	page.on("pageerror", (e) => noise.push(e.stack));
 	const { width, height } = page.viewportSize(), x = width / 2, y = height / 2;
+
+	await page.goto(base + "?style=starlight");
+	await page.waitForSelector("#places li");
+	assert.match(await page.locator("#stack").getAttribute("href"), /stack\.html\?style=starlight$/);
+	assert.ok(await page.locator("#places a").count() > 0);
+	assert.equal(await page.locator("canvas").count(), 0, "the cover opens no map");
+	await page.screenshot({ path: `${out}/${name}-front.png` });
+	await page.goto(base + "#S10000/59.4370/24.7454"); await settled(page);
+	assert.match(page.url(), /stack\.html#S10000\//, "old scale hashes open the stack");
+	assert.deepEqual((await state(page)).center.map((v) => v.toFixed(4)), ["24.7454", "59.4370"]);
+
 
 	for (const scale of [40000, 25000, 10000, 4000, 1000]) {
 		await page.goto(`${base}sample.html?${scale}#S${scale}/43.0687/141.3508`); await settled(page);

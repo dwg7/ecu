@@ -45,3 +45,24 @@ no visible cells at these four start views. World coverage at
 other views is labelled separately when drawn.
 
 [Four places with the grid in both palettes](../img/mix-site-grid.jpg).
+
+## Front page and later work
+
+The stack is the main entry. The world-only map and individual
+source views are also linked. The front page reads the place
+catalog once and opens no tile archives. A scale hash on the
+old home address opens the stack at that view. In Chromium, the old
+`#S10000/59.4370/24.7454` link opened the four-file stack at
+1:10,000, preserving its centre and the selected palette.
+
+[Front page in both palettes](../img/mix-site-front.jpg).
+
+The planned coverage sequence after the France study is countrywide
+Estonia, then Greater Helsinki. mix bakes and publishes the new
+archives. ecu checks their drawing with the shared catalog.
+
+**Pending:** A quieter world layer would help distinguish the town
+from the base. A CSS filter on the current canvas changes both at once.
+Separate canvases would lose the current shared loading and occlusion.
+Revisit if the site can supply a small per-file colour change through
+the existing renderer interface with the same draws and tile reads.
