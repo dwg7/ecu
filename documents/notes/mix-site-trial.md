@@ -66,3 +66,14 @@ from the base. A CSS filter on the current canvas changes both at once.
 Separate canvases would lose the current shared loading and occlusion.
 Revisit if the site can supply a small per-file colour change through
 the existing renderer interface with the same draws and tile reads.
+
+**Comparison view:** Keep the same renderer, palette, drawing order,
+and widths across ecu map views. Use one ecu view when both sources
+can be read and shown together. The current mix comparison uses
+MapLibre, which shares the named palettes but differs in widths,
+labels, and drawing order. A future comparison should demonstrate
+which visual differences come from the data.
+For a rendering report, use the same archive, cell order, centre, and scale
+in each view. First compare the decoded geometry and yozora attributes at
+the reported cell. Matching tiles with different pictures point to the
+viewer. A mismatch already in the tiles points back to mapping or baking.

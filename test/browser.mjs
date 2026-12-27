@@ -46,9 +46,14 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	assert.match(await page.locator("#stack").getAttribute("href"), /stack\.html\?style=starlight$/);
 	assert.ok(await page.locator("#places a").count() > 0);
 	assert.equal(await page.locator("canvas").count(), 0, "the cover opens no map");
+	const siteColors = () => page.evaluate(() => ["--sky", "--ground", "--text"].map((key) =>
+		document.documentElement.style.getPropertyValue(key)));
+	const coverColors = await siteColors();
 	await page.screenshot({ path: `${out}/${name}-front.png` });
-	await page.goto(base + "#S10000/59.4370/24.7454"); await settled(page);
-	assert.match(page.url(), /stack\.html#S10000\//, "old scale hashes open the stack");
+	await page.goto(base + "?style=starlight#S10000/59.4370/24.7454"); await settled(page);
+	assert.deepEqual(await siteColors(), coverColors, "the cover and stack share the same palette");
+	assert.equal(new URL(page.url()).pathname, "/stack.html", "old scale hashes open the stack");
+	assert.match(new URL(page.url()).hash, /^#S10000\//);
 	assert.deepEqual((await state(page)).center.map((v) => v.toFixed(4)), ["24.7454", "59.4370"]);
 
 

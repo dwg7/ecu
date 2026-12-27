@@ -3,6 +3,7 @@ import { nightsky } from "./ecu/nightsky.js";
 import { PX } from "./ecu/view.js";
 import { places, world } from "./catalog.js";
 import { fromHash, toHash } from "./hash.js";
+import { pagePalette } from "./page-palette.js";
 
 const address = new URL(location.href);
 const canvas = document.getElementById("map"), select = document.getElementById("place");
@@ -12,6 +13,7 @@ let map;
 async function color(light) {
 	const style = light ? (await import("./ecu/starlight.js")).starlight : nightsky;
 	document.body.classList.toggle("light", light);
+	pagePalette(style);
 	document.getElementById("home").href = light ? "./?style=starlight" : "./";
 	colors.textContent = light ? "starlight" : "nightsky";
 	colors.setAttribute("aria-label", light ? "Switch to nightsky" : "Switch to starlight");

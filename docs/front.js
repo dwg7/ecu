@@ -1,4 +1,7 @@
 import { places } from "./catalog.js";
+import { nightsky } from "./ecu/nightsky.js";
+import { starlight } from "./ecu/starlight.js";
+import { pagePalette } from "./page-palette.js";
 
 const colors = document.getElementById("colors");
 const world = document.getElementById("world"), stack = document.getElementById("stack");
@@ -7,6 +10,7 @@ let light = document.documentElement.classList.contains("light");
 
 function setLinks() {
 	const style = light ? "starlight" : "nightsky";
+	pagePalette(light ? starlight : nightsky);
 	colors.textContent = style;
 	colors.setAttribute("aria-label", light ? "Switch to nightsky" : "Switch to starlight");
 	for (const link of [stack, world, ...list.querySelectorAll("a")]) {
