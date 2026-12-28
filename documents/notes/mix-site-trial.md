@@ -17,6 +17,9 @@ in both palettes. Switching the palette added no tile requests.
 | sapporo-bvmap | 1:3,116 | 13 | 123,799 | -0.15% / +0.20% |
 | helsinki-mtk | 1:2,122 | 19 | 63,152 | -0.25% / -0.09% |
 
+These rows are from before mix changed `tallinn-etak` to all of Estonia, with a start view in Tartu
+(`etak-estonia-1`, 2026-12-27 19:08 JST). That view now takes 22 requests and 92,586 bytes, headers included.
+
 Compare width and height at the screen midlines using the two maps'
 inverse projections. The small difference comes from using one
 Mercator reference scale on a curved ellipsoid. ecu is north-up and
@@ -35,7 +38,7 @@ orders of the visible tiles at the catalog start view:
 
 | Place | Town order drawn |
 | --- | ---: |
-| tallinn-etak | 14 |
+| tallinn-etak | 14 (15 with `etak-estonia-1`) |
 | tallinn-overture | 15 |
 | sapporo-bvmap | 14 |
 | helsinki-mtk | 15 |

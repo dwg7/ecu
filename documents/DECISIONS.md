@@ -121,11 +121,15 @@ Newest last. Each one says what and why.
 46. **The site's grid follows drawn tile addresses** (hfu, 2026-12-27). A tile can come from a coarser order or
     the file below a town. `map.drawnTiles()` copies only the addresses handed to the renderer, one list per file.
     The library keeps the frame's existing lists and makes no copies unless called. The site draws the grid only
-    while it is shown. The older demo grid still shows cells at its reference scale.
+    while it is shown. The lines on the stack come from the same addresses. `same.html` still shows cells at its reference scale.
 
 47. **The front page gives the world and the places in mix one entrance** (hfu, 2026-12-27).
     The stack is the main map entry. One-town and world-only views also use the same catalog. The front page
     lists credits and reads no tiles. Old links with a scale hash open the stack at the same view.
+
+48. **The stack opens without the catalog of mix.** It is the main entry, so a missing catalog or a renamed place leaves out towns,
+    not the world, and the page says so. Links to towns use a scale that the town file has: on 2026-12-27 mix changed `tallinn-etak` to
+    all of Estonia (orders 14 and 15 only), and 1:8,000 showed no town. `test/browser.mjs` opens each link.
 
 ## Known limits
 

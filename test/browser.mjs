@@ -253,6 +253,19 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	}
 
 	// other colours: the next frame has them, and nothing is read, decoded or sent to the GPU again
+	// each town link shows its town: the files of mix may change, and with them the scales that they have
+	await page.goto(base + "stack.html"); await settled(page);
+	for (const town of ["Sapporo", "Tallinn", "Helsinki"]) {
+		await page.getByRole("link", { name: town }).click();
+		await page.waitForFunction(() => map.stats.settledMs === null); await settled(page);
+		assert.ok((await state(page)).files.slice(1).some((f) => f.cells), `no file of a town is drawn at the link ${town}`);
+	}
+	const heard = noise.length;
+	await page.route("**/places.json", (r) => r.abort());
+	await page.goto(base + "stack.html?alone"); await settled(page);
+	assert.deepEqual([(await state(page)).files.length, await page.locator("#missing").innerText()], [1, "Some towns are unavailable."]);
+	await page.unroute("**/places.json");
+	noise.splice(heard);   // the errors were asked for
 	await page.goto(base + "stack.html#S10000/59.4370/24.7454"); await settled(page);
 	const look = () => page.evaluate(() => new Promise((ok) => {
 		const g = map.globe, { add, draw } = g, n = { adds: 0, draws: 0 };

@@ -22,17 +22,17 @@
 <a id="home" href="./">ecu</a>
 <a href="#S60000000/50.0000/85.0000">World</a>
 <a href="#S8000/43.0619/141.3556">Sapporo</a>
-<a href="#S8000/59.4375/24.7460">Tallinn</a>
+<a href="#S5000/59.4375/24.7460">Tallinn</a>
 <a href="#S5000/60.1635/24.9530">Helsinki</a>
 <button id="colors" type="button">Light</button>
+<span id="missing" role="status"></span>
 </nav></section>
 <p id="error" role="alert"></p>
 <script type="module">
 import { Ecu } from "./ecu/ecu.js";
 import { nightsky } from "./ecu/nightsky.js";
 import { starlight } from "./ecu/starlight.js";
-import { camera, cellAt, select } from "./ecu/view.js";
-import { drawCells } from "./cells.js";
+import { drawTiles } from "./cells.js";
 import { fromHash, toHash } from "./hash.js";
 import { places, world } from "./catalog.js";
 import { pagePalette } from "./page-palette.js";
@@ -46,12 +46,10 @@ try {
 	pagePalette(light ? starlight : nightsky);
 	document.getElementById("colors").textContent = light ? "Dark" : "Light";
 	document.getElementById("home").href = light ? "./?style=starlight" : "./";
-	const catalog = await places();
-	const files = [world.bundle, ...ids.map((id) => {
-		const place = catalog.find((p) => p.id === id);
-		if (!place) throw new Error(`No place named ${id} in the mix catalog.`);
-		return place.bundle;
-	})];
+	// without the catalog, or without one of its towns, the rest still opens
+	const catalog = await places().catch((e) => (console.warn(e.message), []));
+	const files = [world.bundle, ...catalog.filter((p) => ids.includes(p.id)).map((p) => p.bundle)];
+	if (files.length <= ids.length) document.getElementById("missing").textContent = "Some towns are unavailable.";
 	const map = await Ecu.open(document.getElementById("map"), files, { ...start, ...fromHash(location.hash), style: light ? starlight : nightsky });
 	map.on("settle", () => history.replaceState(null, "", toHash(map.view)));
 	map.on("error", (e) => console.warn(e.message));
@@ -69,13 +67,9 @@ try {
 		history.replaceState(null, "", next);
 	};
 
-	// lines around the cells that the towns have
-	const towns = map.files.slice(1), has = new Set();
-	await Promise.all(towns.flatMap((t) => select(camera({ scale: 20000, lon: t.center[0], lat: t.center[1] }, 1000, 1000), t.minOrder)
-		.map(async (c) => { if (await t.find(c.order, c.face, c.ix, c.iy)) has.add(c.key); })));
-	const inTown = ({ order, face, ix, iy }) => towns.some(({ minOrder: k }) => order >= k && has.has(cellAt(k, face, ix >> (order - k), iy >> (order - k)).key));
-	const over = document.querySelector(".cells"), lines = () => drawCells(map, over, (c) => inTown(c) ? "rgba(230,170,80,0.55)" : null);
-	map.on("draw", lines); lines();
+	// lines around the tiles that the towns give
+	const over = document.querySelector(".cells"), colors = files.map((_, i) => (i ? "rgba(230,170,80,0.55)" : null));
+	map.on("draw", () => drawTiles(map, over, colors));
 	window.map = map;   // for the console
 } catch (e) { document.getElementById("error").textContent = e.message; }
 </script>
