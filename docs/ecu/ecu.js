@@ -22,7 +22,8 @@ const BUDGET = 12;     // ms per frame to hand tiles to the GPU
 export class Ecu {
 	/** urls: .equat files, the first at the bottom. If one cannot be drawn, none is opened.
 	 *  options: scale, center: [lon, lat], yozora(layer, props, type) for data that is not in the yozora schema,
-	 *  style: a table of colours (nightsky.js), renderer(canvas, again): makes what draws, or a Promise of it (globe.js) */
+	 *  style: a table of colours (nightsky.js), renderer(canvas, again): makes what draws, or a Promise of it (globe.js),
+	 *  modules: parts a page hands over (documents/notes/interfaces.md). The core imports none of them */
 	static async open(canvas, urls, options = {}) {
 		const files = await Promise.all([urls].flat().map((u) => Equat.open(u, !!options.yozora)));
 		if (!files.length) throw new Error("ecu: no .equat file was given.");
@@ -41,9 +42,15 @@ export class Ecu {
 	#down = new Map(); #glide = null;   // the fingers on the map; the way left after a flick
 	#on = {}; #off = new AbortController();
 
-	constructor(canvas, files, { scale = 25000, center = files.at(-1)?.center, yozora, style = nightsky }, globe) {
+	constructor(canvas, files, { scale = 25000, center = files.at(-1)?.center, yozora, style = nightsky, modules = [] }, globe) {
 		this.canvas = canvas; this.files = files; this.yozora = yozora;
 		this.range = scaleRange(Math.min(...files.map((f) => f.minOrder)), Math.max(...files.map((f) => f.maxOrder)));
+		this.modules = [modules].flat();
+		for (const m of this.modules) {
+			if (!m || typeof m !== "object") throw new Error("ecu: a module is an object (documents/notes/interfaces.md).");
+			for (const k of ["frame", "draw", "stats", "close"])
+				if (m[k] !== undefined && typeof m[k] !== "function") throw new Error(`ecu: module ${k} must be a function.`);
+		}
 		this.globe = globe;
 		this.names = names(canvas);
 		this.#note();
@@ -60,12 +67,20 @@ export class Ecu {
 		this.#draw();
 	}
 	get view() { return { scale: this.at.scale, center: [this.at.lon, this.at.lat] }; }
-	/** cells on the screen, requests and bytes since open, ms from the last move to the complete picture (null until then).
-	 *  files: the same for each file, bottom first; its cells are those it has a tile for. */
+	/** cells on the screen, requests and bytes since open (modules counted in), ms from the last move to the
+	 *  complete picture (null until then). files: the same for each file, bottom first; its cells are those it has
+	 *  a tile for. modules, when any: what each module's stats() said, with its name. */
 	get stats() {
 		const files = this.files.map(({ name, requests, bytes }, i) => ({ name, cells: this.#visible.filter((c) => this.#cells.get(c.key)?.tiles[i]).length, requests, bytes }));
 		const sum = (k) => files.reduce((a, f) => a + f[k], 0);
-		return { cells: this.#visible.length, requests: sum("requests"), bytes: sum("bytes"), settledMs: this.#settled, files };
+		const modules = this.modules.map((m) => {
+			let said = {};
+			try { said = m.stats?.() ?? {}; } catch (e) { said = { error: String(e?.message ?? e) }; }
+			return { ...said, name: m.name ?? "module" };
+		});
+		const msum = (k) => modules.reduce((a, m) => a + (Number.isFinite(m[k]) ? m[k] : 0), 0);
+		return { cells: this.#visible.length, requests: sum("requests") + msum("requests"), bytes: sum("bytes") + msum("bytes"),
+			settledMs: this.#settled, files, ...(modules.length ? { modules } : {}) };
 	}
 	go({ scale = this.at?.scale, center = [this.at.lon, this.at.lat] }) {
 		const [lon, lat] = center.map(Number);
@@ -82,6 +97,7 @@ export class Ecu {
 	close() {
 		this.#off.abort(); this.sizes.disconnect(); this.note.remove(); this.names.close();
 		cancelAnimationFrame(this.#frame); clearTimeout(this.#timer);
+		for (const m of this.modules) try { m.close?.(); } catch (e) { this.#emit("error", e); }
 		this.globe.close();
 	}
 
@@ -114,7 +130,16 @@ export class Ecu {
 		});
 		const here = cells.map((c) => this.#cells.get(c.key)).filter(ready), done = here.length === cells.length;
 		const tiles = this.files.map((_, i) => [...new Set([...(done ? [] : this.#shown[i] ?? []), ...here.map((s) => s.tiles[i])])].filter((t) => t && this.globe.has(t)));
-		this.globe.draw(cam, tiles, scale, dpr, this.#style);
+		let pending = 0;
+		for (const m of this.modules) {
+			try {
+				const said = m.frame?.({ scale, cells, on, order, gl: this.globe.gl })?.pending ?? m.pending ?? 0;
+				if (Number.isFinite(said) && said > 0) pending += Math.ceil(said);
+			} catch (e) { this.#emit("error", e); }   // a module must not crash the map
+		}
+		this.globe.draw(cam, tiles, scale, dpr, this.#style, this.modules);
+		if (this.globe.moduleError) { const e = this.globe.moduleError; this.globe.moduleError = null; this.#emit("error", e); }
+		if (pending) this.#draw();   // another frame while a module works, none at rest
 		if (done) this.#shown = tiles; else if (!this.#loading) this.#draw();
 		// at a new order the old names stay until the new picture is complete, like the picture itself
 		if (done || order === this.#names.order) this.#names = { order, list: cells.flatMap((c) => (this.#cells.get(c.key)?.tiles ?? []).flatMap((t) => (t ? namesIn(t, c) : [])).reverse()) };
@@ -122,17 +147,18 @@ export class Ecu {
 
 		// the sources: a new one at once, an old one goes when the new picture is complete
 		for (const [line, a] of this.credits) {
-			const has = this.files.some((f, i) => f.attribution === a && on.some((c) => this.#cells.get(c.key)?.tiles[i]));
+			const has = this.files.some((f, i) => f.attribution === a && on.some((c) => this.#cells.get(c.key)?.tiles[i]))
+				|| this.modules.some((m) => m.attribution === a && (m.shown ?? 1) > 0);
 			if (line.hidden === has && (has || done)) line.hidden = !has;
 		}
 
 		trim(this.#cells, 400, this.#count);
 		if (zooming) { clearTimeout(this.#timer); this.#timer = setTimeout(() => this.#draw(), REST); }
-		if (done && !zooming && !this.#down.size && !this.#glide && !this.#loading && this.#settled === null) {
+		if (done && !zooming && !this.#down.size && !this.#glide && !this.#loading && !pending && this.#settled === null) {   // settle waits for the modules too
 			this.#settled = Math.round(performance.now() - this.#start);
 			this.#emit("settle", this.stats);
 		}
-		this.#gauge(cells.filter((c) => !this.#cells.get(c.key)?.done).length);
+		this.#gauge(cells.filter((c) => !this.#cells.get(c.key)?.done).length + pending);   // the dial counts modules too
 		this.#emit("draw");   // last: the page may call go() here
 	}
 
@@ -186,7 +212,7 @@ export class Ecu {
 		// some bundles write their attribution as HTML: show its text only. A line shows while a file that has it is on the screen
 		const credit = box.appendChild(document.createElement("div"));
 		credit.style.cssText = "padding:0 8px" + plate;
-		this.credits = [...new Set(this.files.map((f) => f.attribution))].map((a) => {
+		this.credits = [...new Set([...this.files.map((f) => f.attribution), ...this.modules.map((m) => m.attribution).filter(Boolean)])].map((a) => {
 			const line = credit.appendChild(document.createElement("div"));
 			line.textContent = new DOMParser().parseFromString(a, "text/html").body.textContent;
 			line.hidden = true;
@@ -215,9 +241,11 @@ export class Ecu {
 		this.dial(waiting, this.#failed);
 		this.button.textContent = "1:" + Math.round(this.at.scale).toLocaleString("en");
 		if (this.gauge.hidden) return;
-		const { settledMs, files, ...sum } = this.stats;
+		const { settledMs, files, modules, ...sum } = this.stats;
 		const row = (s) => `${s.cells} cells · ${s.requests} requests · ${Math.round(s.bytes / 1000).toLocaleString("en")} kB`;
-		this.gauge.textContent = [`${row(sum)} · ${settledMs ?? "…"} ms`, ...(files.length > 1 ? files.map((f) => `${f.name} · ${row(f)}`).reverse() : [])].join("\n");
+		this.gauge.textContent = [`${row(sum)} · ${settledMs ?? "…"} ms`,
+			...(files.length > 1 ? files.map((f) => `${f.name} · ${row(f)}`).reverse() : []),
+			...(modules ?? []).map((m) => `${m.name} · ${m.requests ?? 0} requests · ${Math.round((m.bytes ?? 0) / 1000).toLocaleString("en")} kB`)].join("\n");
 	}
 
 	/** Move the ground under px (x0, y0) to px (x1, y1), and multiply the scale by f */

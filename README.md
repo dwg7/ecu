@@ -35,7 +35,7 @@ file leave no gap, ecu does not read the files under it. If one file cannot be d
 |---|---|
 | `map.view` | `{ scale, center }`. The scale is 1:n at the middle of the screen, with one CSS px = 0.28 mm |
 | `map.go({ scale, center })` | Move. Leave one out to keep it |
-| `map.stats` | `{ cells, requests, bytes, settledMs, files }`. `settledMs` is `null` until the picture is complete. `files` has `{ name, cells, requests, bytes }` for each file, bottom first |
+| `map.stats` | `{ cells, requests, bytes, settledMs, files }`, and `modules` when a page gave modules. `settledMs` is `null` until the picture is complete. `files` has `{ name, cells, requests, bytes }` for each file, bottom first. Module requests and bytes are in the totals |
 | `map.on("draw", fn)` | The map was drawn: it moved, or a cell came in. For things on the page that follow the map |
 | `map.on("settle", fn)` | The map is at rest and the picture is complete. `fn` gets the stats |
 | `map.on("error", fn)` | A tile could not be read. ecu tries again at the next move |
@@ -43,8 +43,8 @@ file leave no gap, ecu does not read the files under it. If one file cannot be d
 
 On the map, at the bottom left:
 
-- a small tachometer. The needle shows the cells still loading, ⚠ says that some failed. A click shows the numbers of `map.stats`,
-  in total and for each file.
+- a small tachometer. The needle shows the cells still loading and the work modules still have, ⚠ says that some failed. A click shows the numbers of `map.stats`,
+  in total, for each file and for each module.
 - the scale, `1:23,456`. A click goes to the nearest round scale: 1, 2, 2.5 or 5 times a power of ten.
 - a round i. A click closes or opens the attribution above it, which names the sources of the data on the screen, and only those. It is open at first.
 
@@ -66,12 +66,32 @@ data, pass `yozora(layer, properties, type)`: it returns yozora properties, or `
 
 The server must support HTTP Range requests (GitHub Pages does).
 
+A page can hand over modules: parts ecu does not import, drawn once a frame in the ground
+slot, between the areas and the lines. Elevation shading is the first one. It reads a
+`raster-dem` `.equat` file of its own, by Range, and shades it on the land:
+
+```html
+<script type="module">
+import { Ecu } from "./ecu/ecu.js";
+import { dem } from "./ecu/dem.js";
+import { relief } from "./ecu/relief.js";
+const canvas = document.getElementById("map");
+const driver = await dem("https://…/hokkaido.equat");
+const map = await Ecu.open(canvas, ["world.equat"], { modules: [relief({ canvas, driver })] });
+</script>
+```
+
+See it: [relief over Hokkaido](https://dwg7.github.io/ecu/relief.html). The hatch and what
+a module may know: [documents/notes/interfaces.md](documents/notes/interfaces.md). The
+elevation modules: [documents/notes/elevation.md](documents/notes/elevation.md).
+
 ## What it is not
 
 ecu does few things, on purpose.
 
 - Input: `.equat` files, vector, MLT, authalic latitude, WGS84 or GRS80. Not the form with 12 PMTiles files, not MVT,
-  images or elevation, not geodetic bundles. It refuses those and says why.
+  images or elevation, not geodetic bundles. It refuses those and says why. Elevation comes as a module a page
+  chooses, over its own file; the core still refuses it as a file to draw.
 - View: straight down, north up. No tilt, no rotation, no zoom levels, no Mercator. For tilted 3D,
   see [maplibre-gl-equaltiles](https://github.com/dwg7/maplibre-gl-equaltiles).
 - Style: ground, water, green, roads, rails, buildings, boundaries and names. The colours can change; the order and the widths cannot. No MapLibre
@@ -97,6 +117,10 @@ ecu is an independent renderer for EqualTiles. The core of its drawing comes fro
 EqualTiles itself is described in its [SPEC](https://github.com/kenjiyoshidahome2026-bit/equaltiles/blob/main/SPEC.md).
 The MLT decoder is [@maplibre/mlt](https://github.com/maplibre/maplibre-tile-spec). The file format and reader come from
 [hfu/equat](https://github.com/hfu/equat), the schema and colours from [dwg7/mix](https://github.com/dwg7/mix).
+The relief module's method is the Red Relief Image Map devised by Tatsuro Chiba (Asia Air Survey),
+implemented here independently; its tint palette and the hpxd decoder come from
+[dwg7/yotei](https://github.com/dwg7/yotei) (CC0), and hpxd versions 3 and 4 are written from the
+EqualTiles [HPXD specification](https://github.com/kenjiyoshidahome2026-bit/equaltiles) (CC BY 4.0).
 
 ## License
 
@@ -105,6 +129,8 @@ What we wrote is [CC0-1.0](LICENSE). These parts keep their own license:
 | Files | License |
 |---|---|
 | `src/hpx.js`, `src/view.js`, `src/globe.js`, `src/cell.js`, `src/ecu.js` | MIT, © 2026 Kenji Yoshida ([text](LICENSES/equaltiles-MIT.txt)) |
+| `src/hpxd.js` | CC0-1.0, from dwg7/yotei; v3/v4 written from the EqualTiles HPXD specification (CC BY 4.0) |
+| `src/tint.js` | CC0-1.0, palette from dwg7/yotei |
 | `src/vendor/` | MIT or Apache-2.0, with an ISC part ([text](LICENSES/LICENSE-mlt.txt)) |
 | `docs/data/` | See [ATTRIBUTION.md](docs/data/ATTRIBUTION.md) |
 

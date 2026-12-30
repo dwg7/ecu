@@ -20,7 +20,10 @@ test("docs/ecu is a copy of src (npm run docs)", () => {
 test("what every map reads is at most 45 KB with gzip; the other modules do not count", (t) => {
 	const always = modules(new URL("ecu.js", src)), size = (f) => gzipSync(readFileSync(f), { level: 9 }).length;
 	const sizes = [...always].map((u) => [u.slice(src.href.length), size(new URL(u))]), sum = sizes.reduce((a, [, n]) => a + n, 0);
-	assert.deepEqual(files.filter((f) => !always.has(new URL(f, src).href)).sort(), ["starlight.js", "vendor/mlt-fastpfor.js"]);
+	assert.deepEqual(files.filter((f) => !always.has(new URL(f, src).href)).sort(),
+		["dem.js", "hpxd.js", "redequal.js", "relief-draw.js", "relief-driver.js", "relief-elevation.js", "relief-grid.js",
+			"relief-order.js", "relief-scheduler.js", "relief-texture.js", "relief.js", "starlight.js",
+			"tint-texture.js", "tint.js", "vendor/mlt-fastpfor.js"]);   // what a page or a file asks for (41)
 	t.diagnostic(JSON.stringify({ sum, ...Object.fromEntries(sizes) }));
 	assert.ok(sum <= 45000, `${sum}`);
 });
@@ -31,6 +34,12 @@ test("the pages name every module that they read (npm run docs)", () => {
 		const html = readFileSync(new URL(`../${page}.html`, docs), "utf8");
 		assert.deepEqual([...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]), all, page);
 	}
+	// relief.html also names the chain of the modules it imports
+	const read = modules(new URL("ecu.js", docs));
+	for (const to of ["./ecu/dem.js", "./ecu/relief.js"]) modules(new URL(to, new URL("../", docs)), read);
+	const want = [...read].map((u) => u.slice(new URL("../", docs).href.length));
+	const html = readFileSync(new URL("../relief.html", docs), "utf8");
+	assert.deepEqual([...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]), want, "relief");
 });
 
 test("styles differ in their colours only, and a colour that is missing is named", () => {

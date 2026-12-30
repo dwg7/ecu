@@ -57,7 +57,8 @@ const rgba = (c) => {
 	return colors.get(c);
 };
 
-/** The renderer. ecu.js uses only this of it: lost, has, add, draw, close (documents/notes/interfaces.md) */
+/** The renderer. ecu.js uses only this of it: lost, has, add, draw, close (documents/notes/interfaces.md).
+ *  draw also takes the modules a page handed over, for the one ground slot in the stack. */
 export class Globe {
 	#tiles = new Map();   // tile -> its buffers, the least used first
 	#off = new AbortController();
@@ -145,8 +146,9 @@ export class Globe {
 		gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
 	}
 
-	/** files: one list of tiles (added before) for each .equat, bottom first */
-	draw(cam, files, scale, dpr, style) {
+	/** files: one list of tiles (added before) for each .equat, bottom first.
+	 *  modules: drawn once each in the ground slot (interfaces.md), or none. */
+	draw(cam, files, scale, dpr, style, modules = []) {
 		const gl = this.gl, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, { east: e, north: n, up: u } = cam, core = toView(cam, [0, 0, 0]);
 		const full = [[0, 0], [cam.w, 0], [0, cam.h], [cam.w, cam.h]].every(([x, y]) => pick(cam, x, y)), plain = rgba(style.ground);
 		gl.viewport(0, 0, w, h);
@@ -159,7 +161,8 @@ export class Globe {
 		const cover = (color) => { gl.useProgram(this.globe.p); gl.uniform4fv(this.globe.color, color); gl.bindVertexArray(this.blank); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 		if (!full) cover(plain);
 
-		const areas = (on, key, color) => {
+		// keepStencil: leave the filled stencil standing, for the modules' ground slot; skipCover: fill only
+		const areas = (on, key, color, keepStencil = false, skipCover = false) => {
 			const some = on.filter(([g]) => g.groups[key]);
 			if (!some.length) return;
 			// fill the stencil, then put the colour where it is not 0, and make it 0 again
@@ -170,8 +173,9 @@ export class Globe {
 				gl.uniform3fv(this.area.off, off); gl.bindVertexArray(g.areas);
 				for (const [first, count] of g.groups[key].values()) gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
 			}
-			gl.colorMask(true, true, true, true); gl.stencilFunc(gl.NOTEQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.ZERO);
-			cover(color); gl.disable(gl.STENCIL_TEST);
+			gl.colorMask(true, true, true, true); gl.stencilFunc(gl.NOTEQUAL, 0, 255);
+			gl.stencilOp(gl.KEEP, gl.KEEP, keepStencil ? gl.KEEP : gl.ZERO);
+			if (!skipCover) cover(color); if (!keepStencil) gl.disable(gl.STENCIL_TEST);
 		};
 		const lines = (on, key, rank, color, width, dash) => {
 			const s = this.line, faint = color[3] < 1;
@@ -195,18 +199,42 @@ export class Globe {
 		};
 
 		const used = new Set(files.flat());
+		const groups = [];
 		for (const tiles of files) [...new Set(tiles.map((t) => t.order))].sort((a, b) => a - b).forEach((order, i) => {
-			const on = tiles.filter((t) => t.order === order).map((t) => { const g = this.#tiles.get(t); return [g, toView(cam, g.ctr)]; });
-			if (i) areas(on, "ground", plain);   // finer tiles hide the coarser ones of their file
+			groups.push([i, tiles.filter((t) => t.order === order).map((t) => { const g = this.#tiles.get(t); return [g, toView(cam, g.ctr)]; })]);
+		});
+		const drawGroup = ([i, on], keys) => {
+			if (i && !keys) areas(on, "ground", plain);   // finer tiles hide the coarser ones of their file
 			for (const { key, color, width, dash, from } of style.stack) {
-				if (from < scale) continue;
+				if (from < scale || (keys && !keys.has(key))) continue;
 				if (!width) { areas(on, key, rgba(color)); continue; }
 				for (const rank of [...new Set(on.flatMap(([g]) => [...(g.groups[key]?.keys() ?? [])]))].sort((a, b) => a - b)) {
 					const px = width(rank, scale);
 					if (px) lines(on, key, rank, rgba(color), px, dash);
 				}
 			}
-		});
+		};
+		const ground = modules.filter((m) => m.draw);
+		if (!ground.length) for (const g of groups) drawGroup(g);
+		else {
+			// The ground slot: land, water and green of every file and order first, so no finer
+			// ground paints over a module and no module is blended once per order. Then each
+			// module draws once, with the land stencil standing (stencil is not 0 on land).
+			// Water is painted again after, so lakes and rivers inside the land stay water.
+			// Lines, buildings and names follow. A module restores the GL state it changes.
+			const base = new Set(["land", "water", "landcover"]);
+			for (const [i, on] of groups) { if (i) areas(on, "ground", plain); drawGroup([i, on], base); }
+			for (const [, on] of groups) areas(on, "land", plain, true, true);
+			gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+			for (const m of ground) try { m.draw(gl, cam, scale, dpr); }
+				catch (e) { this.moduleError ??= e; }   // a module must not crash the map
+				finally { gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
+					gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); gl.bindVertexArray(null); }
+			gl.disable(gl.STENCIL_TEST); gl.clear(gl.STENCIL_BUFFER_BIT);
+			const water = style.stack.find(({ key }) => key === "water");
+			if (water) for (const [, on] of groups) areas(on, "water", rgba(water.color));
+			for (const g of groups) drawGroup(g, new Set(style.stack.map(({ key }) => key).filter((k) => !base.has(k))));
+		}
 		gl.bindVertexArray(null);
 		for (const t of used) { const g = this.#tiles.get(t); this.#tiles.delete(t); this.#tiles.set(t, g); }
 		for (const [t, g] of this.#tiles) { if (this.#tiles.size <= Math.max(120, used.size)) break; this.#drop(t, g); }
