@@ -1,5 +1,7 @@
 # ecu
 
+**A lightweight .equat renderer**
+
 ecu draws [`.equat`](https://github.com/hfu/equat) files on a WebGL2 globe, one over the other. EqualTiles cells go
 straight onto the ellipsoid. Nothing is moved to Web Mercator.
 
@@ -8,7 +10,7 @@ same area of ground in Sapporo and in Tallinn.
 
 ![Sapporo Station at 1:10,000](documents/img/desktop-10000.jpg)
 
-See it: [Sapporo](https://dwg7.github.io/ecu/), [two towns at one scale](https://dwg7.github.io/ecu/same.html),
+See it: [world and places](https://dwg7.github.io/ecu/), [two towns at one scale](https://dwg7.github.io/ecu/same.html),
 [towns over the world](https://dwg7.github.io/ecu/stack.html).
 
 ![Sapporo and Tallinn at 1:5,000, with the cells](documents/img/same.jpg)
@@ -26,7 +28,7 @@ const map = await Ecu.open(document.getElementById("map"), ["world.equat", "town
 ```
 
 A browser finds the modules one after the other. To save that time, name them in the head of your page with `<link rel="modulepreload">`, as
-[docs/index.html](docs/index.html) does. If your site has a bundler, such as Vite, it needs no setting and no such lines.
+[docs/map.html](docs/map.html) does. If your site has a bundler, such as Vite, it needs no setting and no such lines.
 
 Give as many files as you like: the first is at the bottom, the last on top. Where the ground, water and green areas of a
 file leave no gap, ecu does not read the files under it. If one file cannot be drawn, `open` fails and says which and why.
@@ -36,6 +38,7 @@ file leave no gap, ecu does not read the files under it. If one file cannot be d
 | `map.view` | `{ scale, center }`. The scale is 1:n at the middle of the screen, with one CSS px = 0.28 mm |
 | `map.go({ scale, center })` | Move. Leave one out to keep it |
 | `map.stats` | `{ cells, requests, bytes, settledMs, files }`. `settledMs` is `null` until the picture is complete. `files` has `{ name, cells, requests, bytes }` for each file, bottom first |
+| `map.drawnTiles()` | The last frame's tile addresses as `{ order, face, ix, iy }`, grouped by file, bottom first. The page can call it on `draw` to mark the cells |
 | `map.on("draw", fn)` | The map was drawn: it moved, or a cell came in. For things on the page that follow the map |
 | `map.on("settle", fn)` | The map is at rest and the picture is complete. `fn` gets the stats |
 | `map.on("error", fn)` | A tile could not be read. ecu tries again at the next move |
@@ -57,7 +60,7 @@ On the map, at the bottom left:
 Names come from the points of the `label` plane. Where two touch, the one with the higher `rank` stays. While the scale changes,
 names only go; new ones come when the hand rests. They lie on a canvas of their own (`.ecu-names`) right after yours.
 
-The address belongs to your page, not to ecu. To keep the view in it (`#S25000/43.0687/141.3508`), copy [docs/hash.js](docs/hash.js); [docs/index.html](docs/index.html)
+The address belongs to your page, not to ecu. To keep the view in it (`#S25000/43.0687/141.3508`), copy [docs/hash.js](docs/hash.js); [docs/map.js](docs/map.js)
 shows the three lines it takes.
 
 The layers of every file must follow the [yozora schema](https://github.com/dwg7/mix/blob/main/schema/yozora.md). For other

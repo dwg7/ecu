@@ -3,6 +3,7 @@ import { nightsky } from "./ecu/nightsky.js";
 import { PX } from "./ecu/view.js";
 import { places, world } from "./catalog.js";
 import { fromHash, toHash } from "./hash.js";
+import { pagePalette } from "./page-palette.js";
 
 const address = new URL(location.href);
 const canvas = document.getElementById("map"), select = document.getElementById("place");
@@ -12,6 +13,8 @@ let map;
 async function color(light) {
 	const style = light ? (await import("./ecu/starlight.js")).starlight : nightsky;
 	document.body.classList.toggle("light", light);
+	pagePalette(style);
+	document.getElementById("home").href = light ? "./?style=starlight" : "./";
 	colors.textContent = light ? "starlight" : "nightsky";
 	colors.setAttribute("aria-label", light ? "Switch to nightsky" : "Switch to starlight");
 	if (map) map.style = style;
@@ -60,6 +63,13 @@ try {
 		next.searchParams.set("style", light ? "starlight" : "nightsky");
 		history.replaceState(null, "", next);
 	};
+	const grid = document.getElementById("grid");
+	let toggle;
+	grid.onclick = async () => {
+		toggle ??= (await import("./cells.js")).tileGrid(map, grid, document.getElementById("tile-grid"), name);
+		toggle(grid.getAttribute("aria-pressed") !== "true");
+	};
+	if (address.searchParams.get("grid") === "1") await grid.onclick();
 	window.map = map;
 } catch (e) {
 	error.textContent = e.message;

@@ -1,13 +1,13 @@
-body { margin: 0; height: 100vh; height: 100dvh; display: flex; gap: 2px; background: rgb(12, 15, 20); color: rgb(234, 237, 234); font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
+body { margin: 0; height: 100vh; height: 100dvh; display: flex; gap: 2px; background: var(--sky, rgb(12, 15, 20)); color: var(--text, rgb(234, 237, 234)); font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
 section { flex: 1; min-width: 0; min-height: 0; position: relative; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 canvas:active { cursor: grabbing; }
 .cells { pointer-events: none; }
 .ecu-names, .ecu-note, .top { z-index: 1; }   /* over the cell lines */
-.top { position: absolute; top: 0; left: 0; margin: 6px 8px; padding: 2px 8px; pointer-events: none; border-radius: 4px; background: rgb(28, 30, 34); }
+.top { position: absolute; top: 0; left: 0; margin: 6px 8px; padding: 2px 8px; pointer-events: none; border-radius: 4px; background: var(--ground, rgb(28, 30, 34)); color: var(--note, inherit); }
 .top a, .top button { display: inline-block; padding: 6px 12px 6px 0; color: inherit; pointer-events: auto; }
 .top button { border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
-.light, .light .top { background: rgb(255, 255, 255); color: rgb(40, 42, 44); }
+.light { color-scheme: light; }
 #error { position: absolute; inset: 0; margin: auto; width: min(32em, 80vw); height: max-content; }
 #error:empty { display: none; }
 @media (orientation: portrait) { body { flex-direction: column; } }

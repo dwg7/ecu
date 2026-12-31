@@ -94,7 +94,7 @@ function next(c, dx, dy) {
 }
 
 /** Does the cell touch the screen, grown by `margin` px? */
-function touches(cam, c, margin) {
+export function touches(cam, c, margin = 0) {
 	const pts = outline(c), b2 = (1 - F) ** 2;
 	if (!pts.some((P) => dot(sub(cam.C, P), [P[0], P[1], P[2] / b2]) > 0)) return false;   // behind the horizon
 	const s = pts.slice(0, 8).map((P) => toScreen(cam, P)), x0 = -margin, y0 = -margin, x1 = cam.w + margin, y1 = cam.h + margin;

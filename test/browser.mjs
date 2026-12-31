@@ -16,7 +16,8 @@ const site = mkdtempSync(join(tmpdir(), "ecu-site-"));
 cpSync(new URL("../docs", import.meta.url), site, { recursive: true });
 const two = pair(readFileSync(join(site, "data/sapporo.equat")));
 for (const name of ["wide", "town"]) writeFileSync(join(site, "data", name + ".equat"), two[name]);
-const page0 = readFileSync(join(site, "index.html"), "utf8");
+const page0 = readFileSync(new URL("./sample.html", import.meta.url), "utf8");
+writeFileSync(join(site, "sample.html"), page0);
 writeFileSync(join(site, "two.html"), page0.replace('["data/sapporo.equat"]', '["data/wide.equat", "data/town.equat"]'));
 const server = await serve(site), base = `http://127.0.0.1:${server.address().port}/`;
 // same.html reads the published files of mix, so this test needs the network
@@ -40,15 +41,31 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	page.on("pageerror", (e) => noise.push(e.stack));
 	const { width, height } = page.viewportSize(), x = width / 2, y = height / 2;
 
+	await page.goto(base + "?style=starlight");
+	await page.waitForSelector("#places li");
+	assert.match(await page.locator("#stack").getAttribute("href"), /stack\.html\?style=starlight$/);
+	assert.ok(await page.locator("#places a").count() > 0);
+	assert.equal(await page.locator("canvas").count(), 0, "the cover opens no map");
+	const siteColors = () => page.evaluate(() => ["--sky", "--ground", "--text"].map((key) =>
+		document.documentElement.style.getPropertyValue(key)));
+	const coverColors = await siteColors();
+	await page.screenshot({ path: `${out}/${name}-front.png` });
+	await page.goto(base + "?style=starlight#S10000/59.4370/24.7454"); await settled(page);
+	assert.deepEqual(await siteColors(), coverColors, "the cover and stack share the same palette");
+	assert.equal(new URL(page.url()).pathname, "/stack.html", "old scale hashes open the stack");
+	assert.match(new URL(page.url()).hash, /^#S10000\//);
+	assert.deepEqual((await state(page)).center.map((v) => v.toFixed(4)), ["24.7454", "59.4370"]);
+
+
 	for (const scale of [40000, 25000, 10000, 4000, 1000]) {
-		await page.goto(`${base}?${scale}#S${scale}/43.0687/141.3508`); await settled(page);
+		await page.goto(`${base}sample.html?${scale}#S${scale}/43.0687/141.3508`); await settled(page);
 		const s = await state(page);
 		assert.equal(s.scale, scale);
 		console.log(name, `1:${scale}`, `${s.cells} cells, ${s.requests} requests, ${s.bytes} bytes, ${s.settledMs} ms`);
 		await page.screenshot({ path: `${out}/${name}-${scale}.png` });
 	}
 
-	await page.goto(`${base}#S10000/43.0687/141.3508`); await page.reload(); await settled(page);
+	await page.goto(`${base}sample.html#S10000/43.0687/141.3508`); await page.reload(); await settled(page);
 	const a = await state(page);
 	if (name === "phone") {
 		const cdp = await context.newCDPSession(page), touch = (type, ...p) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });
@@ -136,13 +153,13 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	assert.match(await note.innerText(), /国土地理院/);
 	await page.evaluate(() => map.go({ scale: 10000 })); await settled(page);
 
-	// the needle: up while tiles are held back, a warning when they fail, at rest when a new move brings them
+	// the needle: use a fresh map so an earlier zoom cannot have cached the tiles to hold back.
+	await page.reload(); await settled(page);
 	const needle = () => dial.locator("[stroke-linecap]").evaluate((e) => e.style.transform), quiet = noise.length;
 	let fail; const held = new Promise((ok) => (fail = ok));
 	await page.route("**/*.equat", async (r) => { await held; await r.abort(); });
 	await page.evaluate(() => map.go({ scale: 3000, center: [141.345, 43.066] }));
-	await page.waitForTimeout(1000);
-	assert.match(await dial.getAttribute("title"), /^[1-9]\d* cells loading/);
+	await page.waitForFunction(() => /^[1-9]\d* cells loading/.test(document.querySelector(".ecu-note button").title));
 	assert.notEqual(await needle(), "rotate(0deg)");
 	await page.screenshot({ path: `${out}/${name}-loading.png` });
 	fail(); await settled(page);
@@ -168,7 +185,7 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 		if (on === "town") assert.deepEqual([wide.cells, wide.requests], [0, 1], "nothing is read under the town, only the file's head");
 		if (on === "wide") assert.deepEqual([town.cells, town.requests], [0, 1]);
 	}
-	await page.goto(`${base}#S10000/43.0687/141.3508`); await settled(page);
+	await page.goto(`${base}sample.html#S10000/43.0687/141.3508`); await settled(page);
 
 	// close, then open another map on the same canvas
 	const reopened = await page.evaluate(async () => {
@@ -236,6 +253,19 @@ for (const [name, options] of [["phone", devices["iPhone 13"]], ["desktop", { vi
 	}
 
 	// other colours: the next frame has them, and nothing is read, decoded or sent to the GPU again
+	// each town link shows its town: the files of mix may change, and with them the scales that they have
+	await page.goto(base + "stack.html"); await settled(page);
+	for (const town of ["Sapporo", "Tallinn", "Helsinki"]) {
+		await page.getByRole("link", { name: town }).click();
+		await page.waitForFunction(() => map.stats.settledMs === null); await settled(page);
+		assert.ok((await state(page)).files.slice(1).some((f) => f.cells), `no file of a town is drawn at the link ${town}`);
+	}
+	const heard = noise.length;
+	await page.route("**/places.json", (r) => r.abort());
+	await page.goto(base + "stack.html?alone"); await settled(page);
+	assert.deepEqual([(await state(page)).files.length, await page.locator("#missing").innerText()], [1, "Some towns are unavailable."]);
+	await page.unroute("**/places.json");
+	noise.splice(heard);   // the errors were asked for
 	await page.goto(base + "stack.html#S10000/59.4370/24.7454"); await settled(page);
 	const look = () => page.evaluate(() => new Promise((ok) => {
 		const g = map.globe, { add, draw } = g, n = { adds: 0, draws: 0 };

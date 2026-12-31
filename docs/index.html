@@ -2,44 +2,36 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ecu: Sapporo</title>
-<link rel="icon" href="data:,">
-<link rel="modulepreload" href="ecu/ecu.js">
-<link rel="modulepreload" href="ecu/equat.js">
-<link rel="modulepreload" href="ecu/hpx.js">
-<link rel="modulepreload" href="ecu/yozora.js">
-<link rel="modulepreload" href="ecu/globe.js">
-<link rel="modulepreload" href="ecu/view.js">
-<link rel="modulepreload" href="ecu/cell.js">
-<link rel="modulepreload" href="ecu/vendor/mlt.js">
-<link rel="modulepreload" href="ecu/dial.js">
-<link rel="modulepreload" href="ecu/names.js">
-<link rel="modulepreload" href="ecu/nightsky.js">
-<link rel="modulepreload" href="ecu/style.js">
-<style>
-html, body { margin: 0; height: 100%; background: rgb(12, 15, 20); color: rgb(234, 237, 234); font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
-canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; cursor: grab; }
-canvas:active { cursor: grabbing; }
-#error { position: absolute; inset: 0; margin: auto; width: min(32em, 80vw); height: max-content; }
-#error:empty { display: none; }
-</style>
-<body>
-<canvas id="map" role="img" aria-label="Map of the area around Sapporo Station"></canvas>
-<p id="error" role="alert"></p>
-<script type="module">
-import { Ecu } from "./ecu/ecu.js";
-import { yozora } from "./bvmap.js";
-import { fromHash, toHash } from "./hash.js";
-
-const show = (e) => { document.getElementById("error").textContent = e.message; };
-const start = { scale: 10000, center: [141.3508, 43.0687] };
-try {
-	const map = await Ecu.open(document.getElementById("map"), ["data/sapporo.equat"], { ...start, ...fromHash(location.hash), yozora });
-	map.on("settle", () => history.replaceState(null, "", toHash(map.view)));
-	map.on("error", (e) => console.warn(e.message));
-	addEventListener("hashchange", () => { const v = fromHash(location.hash); if (v) map.go(v); });
-	window.map = map;   // for the console
-} catch (e) { show(e); }
+<title>ecu · A prototype for the mix site</title>
+<link rel="stylesheet" href="front.css">
+<script>
+function openStackHash() {
+	if (/^#s\d/i.test(location.hash)) location.replace("stack.html" + location.search + location.hash);
+}
+openStackHash();
+addEventListener("hashchange", openStackHash);
+document.documentElement.classList.toggle("light", new URLSearchParams(location.search).get("style") === "starlight");
 </script>
+<body>
+<main>
+	<header>
+		<h1>ecu</h1>
+		<p>A prototype for the <a href="https://dwg7.unopengis.org/mix/">mix site</a>.</p>
+		<button id="colors" type="button"></button>
+	</header>
+	<section class="world">
+		<h2>World</h2>
+		<p>Open the world map, or see several towns over it.</p>
+		<p><a id="stack" class="primary" href="stack.html">Open towns over the world</a> <a id="world" href="map.html">World only</a></p>
+		<p class="credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></p>
+	</section>
+	<section aria-labelledby="towns">
+		<h2 id="towns">Places</h2>
+		<ul id="places"></ul>
+		<p id="error" role="status"></p>
+	</section>
+	<footer><a href="same.html">Compare towns at one scale</a></footer>
+</main>
+<script type="module" src="front.js"></script>
 </body>
 </html>

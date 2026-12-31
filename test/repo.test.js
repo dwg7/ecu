@@ -27,10 +27,11 @@ test("what every map reads is at most 45 KB with gzip; the other modules do not 
 
 test("the pages name every module that they read (npm run docs)", () => {
 	const all = [...modules(new URL("ecu.js", docs))].map((u) => u.slice(new URL("../", docs).href.length));
-	for (const page of ["index", "same", "stack"]) {
+	for (const page of ["map", "same", "stack"]) {
 		const html = readFileSync(new URL(`../${page}.html`, docs), "utf8");
 		assert.deepEqual([...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]), all, page);
 	}
+	assert.doesNotMatch(readFileSync(new URL("../index.html", docs), "utf8"), /href="ecu\//);
 });
 
 test("styles differ in their colours only, and a colour that is missing is named", () => {
