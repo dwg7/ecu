@@ -118,7 +118,20 @@ Newest last. Each one says what and why.
 45. **The site's palette can be shared in a link** (hfu, 2026-12-27). The page uses the ecu colour tables, also for the controls.
     Changing the palette draws one frame with the same files.
 
-46. **Elevation is a module, through a hatch** (hfu, 2026-12-31). ecu is a lightweight
+46. **The site's grid follows drawn tile addresses** (hfu, 2026-12-27). A tile can come from a coarser order or
+    the file below a town. `map.drawnTiles()` copies only the addresses handed to the renderer, one list per file.
+    The library keeps the frame's existing lists and makes no copies unless called. The site draws the grid only
+    while it is shown. The lines on the stack come from the same addresses. `same.html` still shows cells at its reference scale.
+
+47. **The front page gives the world and the places in mix one entrance** (hfu, 2026-12-27).
+    The stack is the main map entry. One-town and world-only views also use the same catalog. The front page
+    lists credits and reads no tiles. Old links with a scale hash open the stack at the same view.
+
+48. **The stack opens without the catalog of mix.** It is the main entry, so a missing catalog or a renamed place leaves out towns,
+    not the world, and the page says so. Links to towns use a scale that the town file has: on 2026-12-27 mix changed `tallinn-etak` to
+    all of Estonia (orders 14 and 15 only), and 1:8,000 showed no town. `test/browser.mjs` opens each link.
+
+49. **Elevation is a module, through a hatch** (hfu, 2026-12-31). ecu is a lightweight
     EqualTiles-native map library by modularisation: the core stays light, a page hands
     modules over, and a module of high quality is part of ecu. The hatch is one ground
     slot in the stack (areas, then modules once each with the land stencil standing, then

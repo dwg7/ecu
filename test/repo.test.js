@@ -29,17 +29,16 @@ test("what every map reads is at most 45 KB with gzip; the other modules do not 
 });
 
 test("the pages name every module that they read (npm run docs)", () => {
-	const all = [...modules(new URL("ecu.js", docs))].map((u) => u.slice(new URL("../", docs).href.length));
-	for (const page of ["index", "same", "stack"]) {
+	// the core chain, and the chain of each module a page itself imports
+	// (stack: starlight; relief: dem and relief)
+	for (const page of ["map", "same", "stack", "relief"]) {
 		const html = readFileSync(new URL(`../${page}.html`, docs), "utf8");
-		assert.deepEqual([...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]), all, page);
+		const read = modules(new URL("ecu.js", docs));
+		for (const [, to] of html.matchAll(/from "(\.\/ecu\/[^"]+)";/g)) modules(new URL(to, new URL("../", docs)), read);
+		const want = [...read].map((u) => u.slice(new URL("../", docs).href.length));
+		assert.deepEqual([...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]), want, page);
 	}
-	// relief.html also names the chain of the modules it imports
-	const read = modules(new URL("ecu.js", docs));
-	for (const to of ["./ecu/dem.js", "./ecu/relief.js"]) modules(new URL(to, new URL("../", docs)), read);
-	const want = [...read].map((u) => u.slice(new URL("../", docs).href.length));
-	const html = readFileSync(new URL("../relief.html", docs), "utf8");
-	assert.deepEqual([...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]), want, "relief");
+	assert.doesNotMatch(readFileSync(new URL("../index.html", docs), "utf8"), /href="ecu\//);
 });
 
 test("styles differ in their colours only, and a colour that is missing is named", () => {

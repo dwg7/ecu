@@ -2,7 +2,7 @@
 
 The first modules through the hatch ([interfaces.md](interfaces.md)).
 A page chooses them; the core imports none of them, and they do not count
-in the 45 KB ([modules.md](modules.md) rule 2, DECISIONS.md 41 and 46).
+in the 45 KB ([modules.md](modules.md) rule 2, DECISIONS.md 41 and 49).
 A page that chooses relief reads about 40 KB gzip more.
 
 ```js
