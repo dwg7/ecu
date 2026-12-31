@@ -39,9 +39,10 @@ button[aria-pressed="true"] { background: #7a2d20; border-color: #c96; }
 <script type="module">
 import { Ecu } from "./ecu/ecu.js";
 
-// The bundles are this page's choice. The elevation bundle names its kind
-// (raster-dem); the table below says what loads for it, lazily, after the
-// first picture. Nothing here blocks the map on elevation.
+// The bundles are this page's choice. The elevation bundle is declared
+// lazy: its head and metadata are read in the background, it names its
+// kind (raster-dem), and the table below says what loads for it. Nothing
+// here blocks the map, or the first picture, on elevation.
 const params = new URLSearchParams(location.search);
 const bundle = params.get("bundle") ??
 	"https://data.source.coop/smartmaps/foil4gr1/mix/osm-world-1.equat";
@@ -51,16 +52,18 @@ try {
 	const canvas = document.getElementById("map");
 	const settings = { mode: params.get("mode") === "tint" ? "tint" : "rrim" };
 	let shading = null;
-	const map = await Ecu.open(canvas, [bundle, elevation],
+	const map = await Ecu.open(canvas, [bundle, { url: elevation, lazy: true }],
 		{ scale: 89000, center: [140.8151, 42.8375],   // Mt Yotei
 			autoload: { "raster-dem": {
 				name: "relief", hatch: 1,
 				attribution: "Red Relief Image Map method by Tatsuro Chiba, Asia Air Survey " +
 					"(own implementation); hypsometric tint scheme from dwg7/yotei (CC0)",
-				load: async ({ canvas, url }) => {
-					const [{ dem }, { relief }] = await Promise.all([
+				load: async ({ canvas, url, meta, head, etag }) => {
+					const [{ demLazy }, { relief }] = await Promise.all([
 						import("./ecu/dem.js"), import("./ecu/relief.js")]);
-					const driver = await dem(url);
+					// lazy: returns at once, reusing the head/metadata the core
+					// read for the kind check; root and tiles follow in background
+					const driver = demLazy(url, { meta, head, etag });
 					return (shading = relief({ canvas, driver, mode: settings.mode }));
 				},
 			} } });

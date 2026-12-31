@@ -155,6 +155,20 @@ Newest last. Each one says what and why.
     (shiribeshi): the first picture came 1,738 ms earlier than with a static import, and
     the relief chain loaded only after it. Contract: notes/interfaces.md.
 
+51. **A lazy bundle may arrive late** (hfu, 2027-01-01). Autoload (50) still waited for
+    every bundle's head and metadata in `open`, and the relief loader then opened the
+    DEM bundle again, re-reading both. Now a page may declare `{ url, lazy: true }`:
+    that bundle's head and metadata are read in the background, a placeholder stub
+    counts as pending with the odometer turning, and the first picture waits only for
+    the required bundles. Atomicity is relaxed only where the page declares it: a
+    required bundle that cannot be drawn still opens nothing, a map with no required
+    vector bundle is still refused at open, and a lazy bundle that turns out to be a
+    vector bundle is refused with one error, not stacked late. The loader also gets
+    the head bytes and etag the core already read; `demLazy` returns at once and reads
+    its root directory and tiles in the background, so DEM loading blocks neither
+    `open` nor the swap. Declared metadata/root lengths are capped (1 MiB / 64 MiB,
+    real bundles ~1 KB / ~0.3 KB) before reading. Contract: notes/interfaces.md.
+
 ## Known limits
 
 - A name that is wider than the 64 px margin can come in at the edge of the screen when its cell does, and push out a name of lower rank.

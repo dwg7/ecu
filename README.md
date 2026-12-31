@@ -72,18 +72,19 @@ The server must support HTTP Range requests (GitHub Pages does).
 A page can hand over modules: parts ecu does not import, drawn once a frame in the ground
 slot, between the areas and the lines. Elevation shading is the first one. A bundle that is
 not a vector bundle names its kind (`raster-dem`); the page's autoload table says what loads
-for that kind, lazily, after the first picture. The map never waits for elevation:
+for that kind, lazily. Declared `{ url, lazy: true }`, even its head and metadata
+are read in the background. The map never waits for elevation:
 
 ```html
 <script type="module">
 import { Ecu } from "./ecu/ecu.js";
 const canvas = document.getElementById("map");
-const map = await Ecu.open(canvas, ["world.equat", "https://…/hokkaido.equat"], {
+const map = await Ecu.open(canvas, ["world.equat", { url: "https://…/hokkaido.equat", lazy: true }], {
   autoload: { "raster-dem": { name: "relief", hatch: 1,
-    load: async ({ canvas, url }) => {
-      const [{ dem }, { relief }] = await Promise.all([
+    load: async ({ canvas, url, meta, head, etag }) => {
+      const [{ demLazy }, { relief }] = await Promise.all([
         import("./ecu/dem.js"), import("./ecu/relief.js")]);
-      return relief({ canvas, driver: await dem(url) });
+      return relief({ canvas, driver: demLazy(url, { meta, head, etag }) });
     } } } });
 </script>
 ```

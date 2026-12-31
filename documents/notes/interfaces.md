@@ -47,7 +47,7 @@ What a module may know is fixed here, so the core does not grow with each new on
 | `draw(gl, cam, scale, dpr)` | once for each frame, in the ground slot, below. Modules draw in array order. Optional |
 | `pending` | work the picture still needs. The dial counts it, settle waits for it, and ecu draws another frame while it is not 0. Work the picture does not need (prefetch) is not counted here and may finish after settle; nothing else runs at rest |
 | `stats()` | `{ requests, bytes, … }`. Requests and bytes are counted in the totals and named in the numbers. Optional |
-| `attribution` | a source line, read once at open. Optional |
+| `attribution` | a source line, read at open (a lazy bundle's line is added when its kind is known). Optional |
 | `shown` | how much of the module is on the picture now. The source line shows while it is not 0, and always when there is no `shown`. Optional |
 | `close()` | free the memory. Called by `map.close()`. A module is not used again after close. Optional |
 
@@ -84,9 +84,9 @@ A bundle that is not a vector bundle names its kind in its metadata (`raster-dem
 The page hands over a table, kind to entry, and the core dispatches by that name:
 
 ```js
-Ecu.open(canvas, [worldUrl, demUrl], {
+Ecu.open(canvas, [worldUrl, { url: demUrl, lazy: true }], {
   autoload: { "raster-dem": { name: "relief", hatch: 1, attribution: "…",
-    load: async ({ canvas, url, kind, meta }) => { /* import, open, return a module */ } } } })
+    load: async ({ canvas, url, kind, meta, head, etag }) => { /* import, open, return a module */ } } } })
 ```
 
 The table is the page's allowlist. A bundle only names its kind; nothing in its metadata
@@ -95,21 +95,46 @@ the page (modules.md rule 3). There is no default table: a kind with no entry is
 as before, and a map with no vector bundle is refused too. The one slot is `ground`;
 an entry may say `slot: "ground"`, any other slot is refused.
 
-`open` reads every bundle's metadata, puts a stub module in the list after the page's own
-modules, in URL order, and returns without waiting for the loader. The first picture has
-no relief; the dial already counts the stub. The loader runs once, after the map exists,
-and gets `{ canvas, url, kind, meta }` only: page settings (mode, density) stay in the
-page's closure. `hatch` is the hatch version the entry was written for, 1 now; a mismatch
+A plain URL is required: `open` reads its metadata, and if it cannot be drawn, none is
+opened. `{ url, lazy: true }` may arrive late: the page declares that this bundle may be
+late, the core still judges its kind. Its head and metadata are read in the background
+from the start, and `open` returns as soon as the required bundles and the renderer are
+ready; the first picture does not wait for a lazy bundle, however slow its server is.
+A lazy bundle never counts as the vector bundle a map needs: with no required vector
+bundle, `open` refuses, without waiting for any lazy kind. A lazy bundle that turns out
+to be a vector bundle is refused with one `error` event ("declare it as a required
+bundle"); it is not added to the stack late. The same one error, `pending` 0 and a plain
+map settle follow a lazy bundle whose kind has no entry, or that cannot be read at all.
+That asymmetry is what the declaration means. Declared metadata length is capped before reading (1 MiB; real bundles measure about
+1 KB), expanded size included, and the root directory likewise where it is read
+(64 MiB; real bundles about 0.3 KB), so a false claim cannot eat memory in the background.
+
+Either way a stub module stands in the list after the page's own modules, in URL order.
+Before a lazy bundle's kind is known the stub is a placeholder: `pending` 1 (the dial
+counts it, settle waits), `shown` 0, no attribution yet, and `stats()` is the
+head/metadata reads as they happen, so the odometer turns before anything shows.
+`close()` then aborts those reads and silences it. When the kind is known the
+placeholder becomes the stub below, and its source line (data credit, then the entry's
+line) is added hidden, to show with the module and not before.
+
+The loader runs once, after the map exists and the kind is known, and gets
+`{ canvas, url, kind, meta, head, etag }` only: `head` and `etag` are the bytes and
+validator the core already read for the kind check, so a module need not read them
+again (`demLazy` in dem.js reuses them and returns at once, its root directory and
+tiles following in the background). Page settings (mode, density) stay in the page's
+closure. `hatch` is the hatch version the entry was written for, 1 now; a mismatch
 fails without calling the loader. There is no timeout in the core.
 
-The stub is a module like any other. While loading: `pending` 1 (the dial counts it,
-settle waits), `shown` 0, `frame` answers `{ pending: 1 }`, `draw` does nothing, `stats()`
-says `{ requests: 0, bytes: 0, loading: true }`. Its attribution is the bundle's data
-credit, then the entry's line, from the start, so the credit appears with the relief and
-not before. When the module arrives the stub delegates, once; there is one swap. Failure
-(the loader rejects, the module is not a module, the hatch differs) is one `error` event
-on the first frame after it, `pending` 0, and the map settles without the module. No
-retry. `close()` during loading closes the module when it arrives and draws nothing.
+The stub is a module like any other. While loading: `pending` 1, `shown` 0, `frame`
+answers `{ pending: 1 }`, `draw` does nothing, `stats()` counts the core's kind-check
+reads plus the module's own. Its attribution is the bundle's data credit, then the
+entry's line, so the credit appears with the relief and not before. When the module
+arrives the stub delegates, once; there is one swap. A module may swap in before its
+data is open and say so with a `ready` promise: if that rejects before anything
+showed, it is a load failure like any other. Failure (the loader rejects, the module
+is not a module, the hatch differs, `ready` rejects early) is one `error` event on the
+first frame after it, `pending` 0, and the map settles without the module. No retry.
+`close()` during loading closes the module when it arrives and draws nothing.
 Two bundles of one kind get two stubs and two loaders; the page owns that choice.
 
 ## Content
