@@ -131,6 +131,20 @@ Newest last. Each one says what and why.
     not the world, and the page says so. Links to towns use a scale that the town file has: on 2026-12-27 mix changed `tallinn-etak` to
     all of Estonia (orders 14 and 15 only), and 1:8,000 showed no town. `test/browser.mjs` opens each link.
 
+49. **Elevation is a module, through a hatch** (hfu, 2026-12-31). ecu is a lightweight
+    EqualTiles-native map library by modularisation: the core stays light, a page hands
+    modules over, and a module of high quality is part of ecu. The hatch is one ground
+    slot in the stack (areas, then modules once each with the land stencil standing, then
+    water again, then lines and names), with `frame` and `draw` once each per frame,
+    pending counted by the dial and waited for by settle, requests and bytes counted in
+    the numbers, and attribution shown while the module shows. No registry, no plugin
+    API: a module is an argument, as a style is a table (interfaces.md). The first module
+    is relief (Red Relief Image Map, or hypsometric tint) over `dem.js` and `hpxd.js`
+    (versions 1 to 4). It was proved on a site of its own first; the site keeps the data
+    and the page, ecu keeps the library. Face 1 only for now. Real-GPU frame time is not
+    measured yet. One slot for the whole stack changes stacked drawing with a module:
+    ground no longer covers another file's lines (interfaces.md).
+
 ## Known limits
 
 - A name that is wider than the 64 px margin can come in at the edge of the screen when its cell does, and push out a name of lower rank.
