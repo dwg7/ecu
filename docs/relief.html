@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ecu: relief over Hokkaido</title>
+<link rel="icon" href="data:,">
+<link rel="modulepreload" href="ecu/ecu.js">
+<link rel="modulepreload" href="ecu/equat.js">
+<link rel="modulepreload" href="ecu/hpx.js">
+<link rel="modulepreload" href="ecu/yozora.js">
+<link rel="modulepreload" href="ecu/globe.js">
+<link rel="modulepreload" href="ecu/view.js">
+<link rel="modulepreload" href="ecu/cell.js">
+<link rel="modulepreload" href="ecu/vendor/mlt.js">
+<link rel="modulepreload" href="ecu/dial.js">
+<link rel="modulepreload" href="ecu/names.js">
+<link rel="modulepreload" href="ecu/nightsky.js">
+<link rel="modulepreload" href="ecu/style.js">
+<link rel="modulepreload" href="ecu/dem.js">
+<link rel="modulepreload" href="ecu/hpxd.js">
+<link rel="modulepreload" href="ecu/relief-grid.js">
+<link rel="modulepreload" href="ecu/relief.js">
+<link rel="modulepreload" href="ecu/relief-draw.js">
+<link rel="modulepreload" href="ecu/relief-texture.js">
+<link rel="modulepreload" href="ecu/redequal.js">
+<link rel="modulepreload" href="ecu/relief-scheduler.js">
+<link rel="modulepreload" href="ecu/relief-elevation.js">
+<link rel="modulepreload" href="ecu/relief-driver.js">
+<link rel="modulepreload" href="ecu/tint-texture.js">
+<link rel="modulepreload" href="ecu/tint.js">
+<link rel="modulepreload" href="ecu/relief-order.js">
+<style>
+html, body { margin: 0; height: 100%; background: rgb(12, 15, 20); color: rgb(234, 237, 234);
+	font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
+canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; cursor: grab; }
+canvas:active { cursor: grabbing; }
+#controls { position: absolute; top: 10px; left: 10px; z-index: 2; padding: 10px 12px;
+	border-radius: 8px; background: rgba(22, 26, 23, .88); }
+button { background: #2a332b; color: inherit; border: 1px solid #5a6b5c; border-radius: 4px;
+	padding: 5px 12px; cursor: pointer; font: inherit; }
+button[aria-pressed="true"] { background: #7a2d20; border-color: #c96; }
+#error { position: absolute; inset: 0; margin: auto; width: min(32em, 80vw); height: max-content; }
+#error:empty { display: none; }
+</style>
+<body>
+<canvas id="map" role="img" aria-label="Map of Mt Yotei in Hokkaido, with relief shading"></canvas>
+<div id="controls">Relief:
+	<button id="rrim" aria-pressed="true">Red Relief</button>
+	<button id="tint" aria-pressed="false">Hypsometric tint</button>
+</div>
+<p id="error" role="alert"></p>
+<script type="module">
+import { Ecu } from "./ecu/ecu.js";
+import { dem } from "./ecu/dem.js";
+import { relief } from "./ecu/relief.js";
+
+// The bundles are this page's choice. The elevation file is read by
+// HTTP Range only: header, directories and the tiles on the screen.
+const params = new URLSearchParams(location.search);
+const bundle = params.get("bundle") ??
+	"https://data.source.coop/smartmaps/foil4gr1/mix/osm-world-1.equat";
+const elevation = params.get("dem") ??
+	"https://data.source.coop/smartmaps/foil4gr1/yotei/hokkaido.equat";
+try {
+	const canvas = document.getElementById("map");
+	let shading = null;
+	try {
+		const driver = await dem(elevation);
+		shading = relief({ canvas, driver,
+			mode: params.get("mode") === "tint" ? "tint" : "rrim" });
+	} catch (e) {   // no elevation: the plain map still opens
+		document.getElementById("controls").textContent = "Relief unavailable: " + e.message;
+	}
+	const map = await Ecu.open(canvas, [bundle],
+		{ scale: 89000, center: [140.8151, 42.8375],
+			modules: shading ? [shading] : [] });   // Mt Yotei
+	for (const mode of shading ? ["rrim", "tint"] : []) {
+		const button = document.getElementById(mode);
+		button.setAttribute("aria-pressed", String(shading.mode === mode));
+		button.onclick = () => {
+			shading.setMode(mode);
+			for (const m of ["rrim", "tint"])
+				document.getElementById(m).setAttribute("aria-pressed", String(shading.mode === m));
+			map.go({});
+		};
+	}
+} catch (e) {
+	document.getElementById("error").textContent = String(e.message || e);
+}
+</script>
+</body>
+</html>
