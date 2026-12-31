@@ -11,6 +11,7 @@ There is no plugin system and no registry: a part is an argument.
 | Style: a table of colours | none; the table is handed over | in use: `nightsky.js`, `starlight.js` |
 | Renderer | `draw` once for each frame, `add` once for each tile | in use: `globe.js`. A page can pass its own |
 | Module: what a page adds | `frame` and `draw`, once each for each frame | in use: `relief.js` over `dem.js` and `hpxd.js` |
+| Autoload: what a file asks for | `load` once for each such file | in use: `raster-dem` in `docs/relief.html` |
 
 ## Style
 
@@ -77,6 +78,40 @@ crash the map either; errors are the module's to report in its `stats()`.
 What the core guarantees is the call count: `frame` and `draw` once each per frame,
 nothing for each tile, nothing at rest but counted pending work and prefetch.
 
+## Autoload: a file asks for its module
+
+A bundle that is not a vector bundle names its kind in its metadata (`raster-dem`).
+The page hands over a table, kind to entry, and the core dispatches by that name:
+
+```js
+Ecu.open(canvas, [worldUrl, demUrl], {
+  autoload: { "raster-dem": { name: "relief", hatch: 1, attribution: "…",
+    load: async ({ canvas, url, kind, meta }) => { /* import, open, return a module */ } } } })
+```
+
+The table is the page's allowlist. A bundle only names its kind; nothing in its metadata
+is an instruction, and no URL in it is ever imported. The import names are written out by
+the page (modules.md rule 3). There is no default table: a kind with no entry is refused,
+as before, and a map with no vector bundle is refused too. The one slot is `ground`;
+an entry may say `slot: "ground"`, any other slot is refused.
+
+`open` reads every bundle's metadata, puts a stub module in the list after the page's own
+modules, in URL order, and returns without waiting for the loader. The first picture has
+no relief; the dial already counts the stub. The loader runs once, after the map exists,
+and gets `{ canvas, url, kind, meta }` only: page settings (mode, density) stay in the
+page's closure. `hatch` is the hatch version the entry was written for, 1 now; a mismatch
+fails without calling the loader. There is no timeout in the core.
+
+The stub is a module like any other. While loading: `pending` 1 (the dial counts it,
+settle waits), `shown` 0, `frame` answers `{ pending: 1 }`, `draw` does nothing, `stats()`
+says `{ requests: 0, bytes: 0, loading: true }`. Its attribution is the bundle's data
+credit, then the entry's line, from the start, so the credit appears with the relief and
+not before. When the module arrives the stub delegates, once; there is one swap. Failure
+(the loader rejects, the module is not a module, the hatch differs) is one `error` event
+on the first frame after it, `pending` 0, and the map settles without the module. No
+retry. `close()` during loading closes the module when it arrives and draws nothing.
+Two bundles of one kind get two stubs and two loaders; the page owns that choice.
+
 ## Content
 
 To join every kind of content with every renderer would need a drawing routine for each pair. So there is a small set of **shapes** between them:
@@ -88,8 +123,8 @@ Content knows no GPU. A renderer knows no file format.
 
 Elevation is the first grid, and it came as modules a page chooses (modules.md rule 2),
 not as core: `hpxd.js` decodes, `dem.js` opens a `raster-dem` `.equat` file by Range,
-`relief.js` shades and draws through the hatch. The core still refuses such a bundle
-when it is given as a file to draw. Notes: [elevation.md](elevation.md).
+`relief.js` shades and draws through the hatch. Such a bundle reaches the module through
+autoload, above; without a table entry the core refuses it. Notes: [elevation.md](elevation.md).
 
 A new kind of content then needs a decoder module of its own and, if it draws,
 the ground slot. It does not need the core to change.

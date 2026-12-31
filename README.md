@@ -70,17 +70,21 @@ data, pass `yozora(layer, properties, type)`: it returns yozora properties, or `
 The server must support HTTP Range requests (GitHub Pages does).
 
 A page can hand over modules: parts ecu does not import, drawn once a frame in the ground
-slot, between the areas and the lines. Elevation shading is the first one. It reads a
-`raster-dem` `.equat` file of its own, by Range, and shades it on the land:
+slot, between the areas and the lines. Elevation shading is the first one. A bundle that is
+not a vector bundle names its kind (`raster-dem`); the page's autoload table says what loads
+for that kind, lazily, after the first picture. The map never waits for elevation:
 
 ```html
 <script type="module">
 import { Ecu } from "./ecu/ecu.js";
-import { dem } from "./ecu/dem.js";
-import { relief } from "./ecu/relief.js";
 const canvas = document.getElementById("map");
-const driver = await dem("https://…/hokkaido.equat");
-const map = await Ecu.open(canvas, ["world.equat"], { modules: [relief({ canvas, driver })] });
+const map = await Ecu.open(canvas, ["world.equat", "https://…/hokkaido.equat"], {
+  autoload: { "raster-dem": { name: "relief", hatch: 1,
+    load: async ({ canvas, url }) => {
+      const [{ dem }, { relief }] = await Promise.all([
+        import("./ecu/dem.js"), import("./ecu/relief.js")]);
+      return relief({ canvas, driver: await dem(url) });
+    } } } });
 </script>
 ```
 
@@ -93,8 +97,8 @@ elevation modules: [documents/notes/elevation.md](documents/notes/elevation.md).
 ecu does few things, on purpose.
 
 - Input: `.equat` files, vector, MLT, authalic latitude, WGS84 or GRS80. Not the form with 12 PMTiles files, not MVT,
-  images or elevation, not geodetic bundles. It refuses those and says why. Elevation comes as a module a page
-  chooses, over its own file; the core still refuses it as a file to draw.
+  images or elevation, not geodetic bundles. It refuses those and says why. Elevation comes as a module the
+  page's autoload table names for its kind; without that table, the core refuses it as a file to draw.
 - View: straight down, north up. No tilt, no rotation, no zoom levels, no Mercator. For tilted 3D,
   see [maplibre-gl-equaltiles](https://github.com/dwg7/maplibre-gl-equaltiles).
 - Style: ground, water, green, roads, rails, buildings, boundaries and names. The colours can change; the order and the widths cannot. No MapLibre

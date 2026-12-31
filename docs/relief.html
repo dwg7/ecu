@@ -16,19 +16,6 @@
 <link rel="modulepreload" href="ecu/names.js">
 <link rel="modulepreload" href="ecu/nightsky.js">
 <link rel="modulepreload" href="ecu/style.js">
-<link rel="modulepreload" href="ecu/dem.js">
-<link rel="modulepreload" href="ecu/hpxd.js">
-<link rel="modulepreload" href="ecu/relief-grid.js">
-<link rel="modulepreload" href="ecu/relief.js">
-<link rel="modulepreload" href="ecu/relief-draw.js">
-<link rel="modulepreload" href="ecu/relief-texture.js">
-<link rel="modulepreload" href="ecu/redequal.js">
-<link rel="modulepreload" href="ecu/relief-scheduler.js">
-<link rel="modulepreload" href="ecu/relief-elevation.js">
-<link rel="modulepreload" href="ecu/relief-driver.js">
-<link rel="modulepreload" href="ecu/tint-texture.js">
-<link rel="modulepreload" href="ecu/tint.js">
-<link rel="modulepreload" href="ecu/relief-order.js">
 <style>
 html, body { margin: 0; height: 100%; background: rgb(12, 15, 20); color: rgb(234, 237, 234);
 	font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
@@ -51,11 +38,10 @@ button[aria-pressed="true"] { background: #7a2d20; border-color: #c96; }
 <p id="error" role="alert"></p>
 <script type="module">
 import { Ecu } from "./ecu/ecu.js";
-import { dem } from "./ecu/dem.js";
-import { relief } from "./ecu/relief.js";
 
-// The bundles are this page's choice. The elevation file is read by
-// HTTP Range only: header, directories and the tiles on the screen.
+// The bundles are this page's choice. The elevation bundle names its kind
+// (raster-dem); the table below says what loads for it, lazily, after the
+// first picture. Nothing here blocks the map on elevation.
 const params = new URLSearchParams(location.search);
 const bundle = params.get("bundle") ??
 	"https://data.source.coop/smartmaps/foil4gr1/mix/osm-world-1.equat";
@@ -63,24 +49,32 @@ const elevation = params.get("dem") ??
 	"https://data.source.coop/smartmaps/foil4gr1/yotei/hokkaido.equat";
 try {
 	const canvas = document.getElementById("map");
+	const settings = { mode: params.get("mode") === "tint" ? "tint" : "rrim" };
 	let shading = null;
-	try {
-		const driver = await dem(elevation);
-		shading = relief({ canvas, driver,
-			mode: params.get("mode") === "tint" ? "tint" : "rrim" });
-	} catch (e) {   // no elevation: the plain map still opens
+	const map = await Ecu.open(canvas, [bundle, elevation],
+		{ scale: 89000, center: [140.8151, 42.8375],   // Mt Yotei
+			autoload: { "raster-dem": {
+				name: "relief", hatch: 1,
+				attribution: "Red Relief Image Map method by Tatsuro Chiba, Asia Air Survey " +
+					"(own implementation); hypsometric tint scheme from dwg7/yotei (CC0)",
+				load: async ({ canvas, url }) => {
+					const [{ dem }, { relief }] = await Promise.all([
+						import("./ecu/dem.js"), import("./ecu/relief.js")]);
+					const driver = await dem(url);
+					return (shading = relief({ canvas, driver, mode: settings.mode }));
+				},
+			} } });
+	map.on("error", (e) => {
 		document.getElementById("controls").textContent = "Relief unavailable: " + e.message;
-	}
-	const map = await Ecu.open(canvas, [bundle],
-		{ scale: 89000, center: [140.8151, 42.8375],
-			modules: shading ? [shading] : [] });   // Mt Yotei
-	for (const mode of shading ? ["rrim", "tint"] : []) {
+	});
+	for (const mode of ["rrim", "tint"]) {
 		const button = document.getElementById(mode);
-		button.setAttribute("aria-pressed", String(shading.mode === mode));
+		button.setAttribute("aria-pressed", String(settings.mode === mode));
 		button.onclick = () => {
-			shading.setMode(mode);
+			settings.mode = mode;
+			shading?.setMode(mode);   // before it loads, the setting is read when it does
 			for (const m of ["rrim", "tint"])
-				document.getElementById(m).setAttribute("aria-pressed", String(shading.mode === m));
+				document.getElementById(m).setAttribute("aria-pressed", String(settings.mode === m));
 			map.go({});
 		};
 	}
