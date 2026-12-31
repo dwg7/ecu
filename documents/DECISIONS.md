@@ -145,6 +145,16 @@ Newest last. Each one says what and why.
     measured yet. One slot for the whole stack changes stacked drawing with a module:
     ground no longer covers another file's lines (interfaces.md).
 
+50. **A file asks for its module: autoload** (hfu, 2026-12-31). A bundle that is not a
+    vector bundle names its kind; the page's table (`options.autoload`) says what loads
+    for that kind, and the core dispatches by name. Dynamic, lazy, delayed evaluation:
+    loading a module, or the data under it, never blocks the first picture, and the dial
+    may spin before anything shows. The stub counts as pending, settle waits for the one
+    swap, failure is one error and a plain map. No default table, no DEM-only map, no
+    timeout in the core, one slot (`ground`). Proved first on a site of its own
+    (shiribeshi): the first picture came 1,738 ms earlier than with a static import, and
+    the relief chain loaded only after it. Contract: notes/interfaces.md.
+
 ## Known limits
 
 - A name that is wider than the 64 px margin can come in at the edge of the screen when its cell does, and push out a name of lower rank.
