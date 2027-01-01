@@ -76,14 +76,11 @@ export class Ecu {
 	#frame = 0; #timer = 0; #loading = 0; #count = 0; #visible = [];
 	#start = 0; #zoomed = -Infinity; #settled = null; #failed = 0;
 	#down = new Map(); #glide = null;   // the fingers on the map; the way left after a flick
+	#want = null;   // [asked, clamped] scale held while a lazy bundle's orders are not known yet (56)
 	#on = {}; #off = new AbortController();
 
 	constructor(canvas, files, { scale = 25000, center, yozora, style = nightsky, modules = [], body = EARTH }, globe) {
 		this.canvas = canvas; this.files = files; this.yozora = yozora; this.body = body;
-		const orders = [...files, ...modules].filter((f) => f?.minOrder !== undefined);
-		this.range = orders.length
-			? scaleRange(Math.min(...orders.map((f) => f.minOrder)), Math.max(...orders.map((f) => f.maxOrder)), body)
-			: scaleRange(0, 13, body);
 		center ??= files.at(-1)?.center ?? modules.find((m) => m?.center)?.center ?? [0, 0];
 		this.modules = [modules].flat();
 		for (const m of this.modules) {
@@ -108,6 +105,14 @@ export class Ecu {
 		this.#draw();
 	}
 	get view() { return { scale: this.at.scale, center: [this.at.lon, this.at.lat] }; }
+	/** The scales this map may show, from the orders of its files and modules as
+	 *  they are known now: a lazy bundle widens it when its head arrives (56). */
+	get range() {
+		const orders = [...this.files, ...this.modules].filter((f) => f?.minOrder !== undefined);
+		return orders.length
+			? scaleRange(Math.min(...orders.map((f) => f.minOrder)), Math.max(...orders.map((f) => f.maxOrder)), this.body)
+			: scaleRange(0, 13, this.body);
+	}
 	/** Copy the tile addresses of the last frame, in file order from bottom to top. */
 	drawnTiles() {
 		return this.#drawn.map((tiles) => tiles.map(({ order, face, ix, iy }) => ({ order, face, ix, iy })));
@@ -133,8 +138,10 @@ export class Ecu {
 		this.#glide = null;
 		if (this.#failed) { this.#failed = 0; for (const [k, s] of this.#cells) if (s.failed) this.#cells.delete(k); }
 		// however the scale changes, new names wait for a rest (a linked map gets its scale from a page)
+		if (this.at && +scale !== this.at.scale) this.#want = null;   // moved: no held scale to restore
 		if (this.at && this.#clamp(+scale) !== this.at.scale) this.#zoomed = performance.now();
 		this.at = { scale: this.#clamp(+scale), lon: wrap(lon), lat: Math.max(-89.9, Math.min(89.9, lat)) };
+		if (this.at.scale !== +scale) this.#want = [+scale, this.at.scale];
 		this.#touch();
 	}
 	/** events: "draw" (nothing), "settle" (stats), "error" (Error) */
@@ -153,6 +160,9 @@ export class Ecu {
 	#draw() { if (!this.#off.signal.aborted) this.#frame ||= requestAnimationFrame(() => { this.#frame = 0; this.#render(); }); }
 
 	#render() {
+		if (this.#want && this.at.scale === this.#want[1] && this.#clamp(this.#want[0]) === this.#want[0]) {
+			const [scale] = this.#want; this.#want = null; this.go({ scale }); return;
+		}
 		const cv = this.canvas, w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
 		if (!w || !h || this.globe.lost) return;
 		if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
@@ -358,6 +368,9 @@ export class Ecu {
 			autoload: true, error: null, reported: false,
 			attribution: [file.attribution, entry?.attribution].filter(Boolean).join("; "),   // data credit, then the page's line
 			get name() { return real?.name ?? entry?.name ?? file.kind; },
+			// the orders the bundle names in its head; the module's own win (56)
+			get minOrder() { return stub.error ? undefined : real?.minOrder ?? file.minOrder; },
+			get maxOrder() { return stub.error ? undefined : real?.maxOrder ?? file.maxOrder; },
 			get shown() { return real ? real.shown ?? 1 : 0; },
 			get pending() { return stub.error ? 0 : real ? real.pending ?? 0 : 1; },
 			frame(args) { return real ? real.frame?.(args) : { pending: stub.error ? 0 : 1 }; },
@@ -405,6 +418,9 @@ export function lazyStub(url, options, canvas) {
 		set error(e) { error = e; },
 		get attribution() { return inner?.attribution ?? ""; },
 		get name() { return inner?.name ?? file.name; },
+		// known from the head, before the kind; gone again if it fails (56)
+		get minOrder() { return stub.error ? undefined : inner?.minOrder ?? file.minOrder; },
+		get maxOrder() { return stub.error ? undefined : inner?.maxOrder ?? file.maxOrder; },
 		get shown() { return inner?.shown ?? 0; },
 		get pending() { return stub.error ? 0 : inner ? inner.pending : 1; },
 		frame(args) { return inner ? inner.frame(args) : { pending: stub.error ? 0 : 1 }; },

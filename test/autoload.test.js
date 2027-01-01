@@ -216,3 +216,29 @@ test("ready failing before anything showed is a load failure; after, it is not",
 		assert.equal(stub.pending, 0);
 	}
 });
+
+test("a stub names its bundle's orders; the module's own win; failure withdraws them (56)", async () => {
+	const f = { ...file, minOrder: 5, maxOrder: 13 };
+	let give;
+	const stub = autoloadStub({ load: () => new Promise((ok) => { give = ok; }) }, f, null);
+	assert.deepEqual([stub.minOrder, stub.maxOrder], [5, 13]);   // from the head, before the module
+	stub.start(); await tick();
+	give({ minOrder: 6, maxOrder: 12 });
+	await tick();
+	assert.deepEqual([stub.minOrder, stub.maxOrder], [6, 12]);   // the module's own win
+
+	const broken = autoloadStub({ load: async () => { throw new Error("no module"); } }, f, null);
+	broken.start(); await tick(); await tick();
+	assert.deepEqual([broken.minOrder, broken.maxOrder], [undefined, undefined]);
+
+	// a lazy bundle: orders known once the head is read, gone if it fails
+	const lazy = lazyStub(base + "dem.equat",
+		{ autoload: { "raster-dem": { load: async () => ({ shown: 0, pending: 0 }) } } }, null);
+	assert.equal(lazy.minOrder, undefined);
+	await wait(() => lazy.minOrder !== undefined);
+	assert.deepEqual([lazy.minOrder, lazy.maxOrder], [11, 14]);   // the sample bundle's head
+	lazy.close();
+	const vector = lazyStub(base + "vector.equat", { autoload: { "raster-dem": { load: async () => ({}) } } }, null);
+	await wait(() => vector.error);
+	assert.deepEqual([vector.minOrder, vector.maxOrder], [undefined, undefined]);
+});

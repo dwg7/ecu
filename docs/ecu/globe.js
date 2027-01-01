@@ -155,7 +155,9 @@ export class Globe {
 		for (const s of [this.area, this.line, this.globe]) {
 			gl.useProgram(s.p);
 			gl.uniformMatrix3fv(s.rot, false, [e[0], n[0], u[0], e[1], n[1], u[1], e[2], n[2], u[2]]);
-			gl.uniform3fv(s.core, core); gl.uniform1f(s.k, cam.f * dpr); gl.uniform1f(s.r, cam.body.a); gl.uniform2f(s.size, w, h);
+			gl.uniform3fv(s.core, core); gl.uniform1f(s.k, cam.f * dpr); // u_r: the surface radius here, not body.a (past the surface at mid
+			// latitudes, sqrt(1-c*c) in the horizon clamp went NaN; DECISIONS 56)
+			gl.uniform1f(s.r, Math.hypot(...core) - cam.high); gl.uniform2f(s.size, w, h);
 		}
 		const cover = (color) => { gl.useProgram(this.globe.p); gl.uniform4fv(this.globe.color, color); gl.bindVertexArray(this.blank); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 		if (!full) cover(plain);

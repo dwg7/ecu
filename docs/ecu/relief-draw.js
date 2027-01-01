@@ -79,8 +79,9 @@ export function createRelief(tiles, {opacity=1}={}) { // tiles: [{face,order,ix,
     const { east: e, north: n, up: u } = cam;
     gl.useProgram(prog);
     gl.uniformMatrix3fv(uni.rot, false, [e[0],n[0],u[0], e[1],n[1],u[1], e[2],n[2],u[2]]);
-    gl.uniform3fv(uni.core, toView(cam, [0,0,0]));
-    gl.uniform1f(uni.k, cam.f * dpr); gl.uniform1f(uni.r, cam.body.a);
+    const core = toView(cam, [0,0,0]);
+    gl.uniform3fv(uni.core, core);
+    gl.uniform1f(uni.k, cam.f * dpr); gl.uniform1f(uni.r, Math.hypot(...core) - cam.high);   // surface radius here; body.a made the horizon clamp NaN (globe.js)
     gl.uniform2f(uni.size, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.uniform1i(uni.tex, 0); gl.uniform1f(uni.opacity, relief.opacity);
     gl.activeTexture(gl.TEXTURE0);

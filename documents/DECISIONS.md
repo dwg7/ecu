@@ -224,6 +224,27 @@ Newest last. Each one says what and why.
     nothing. Judged when one of (a)-(d) is observed, or at the next core input
     change, whichever comes first.
 
+56. **The horizon clamp takes the surface radius here; a lazy bundle's orders
+    widen the scale range when its head arrives** (2027-01-02). The vertex
+    shaders pull points past the horizon onto the horizon circle with
+    `sqrt(1-c*c)`, `c = u_r / length(u_core)`. `u_r` was the semi-major axis,
+    but at latitude 42.8 the surface is about 10 km nearer the centre, so at
+    low camera heights `c > 1` and the root was NaN: every land triangle
+    holding a vertex past the horizon fell, and with it the land stencil, so
+    relief vanished on overzoom while the ground stayed. `u_r` is now
+    `length(u_core) - cam.high`, the surface radius at the centre, in
+    `globe.js` and `relief-draw.js`; `c < 1` then always. Ordinary scales are
+    pixel-identical (the clamp does not fire there). With that fixed, the
+    overzoom floor a page held (1:650 in shiribeshi) can go: the range is
+    reckoned from the files' and modules' orders as they are known now, the
+    stubs expose the orders their bundle names in its head (the module's own
+    orders win, a failed bundle's are withdrawn), and a scale asked before
+    the head arrived is held and restored once, if the view has not moved.
+    Hatch 1 stands: the two properties are optional and read-only, and no new
+    declaration is asked of a bundle or a page. The floor then is the ecu
+    rule, DEM maxOrder + EXTRA (1:347 for maxOrder 13). Not yet checked: a
+    real GPU or phone, and the disc edge in frame at coarse scales.
+
 ## Known limits
 
 - A name that is wider than the 64 px margin can come in at the edge of the screen when its cell does, and push out a name of lower rank.
