@@ -89,6 +89,11 @@ const map = await Ecu.open(canvas, ["world.equat", { url: "https://…/hokkaido.
 </script>
 ```
 
+A map draws one body. A bundle names its ellipsoid (`WGS84`, `GRS80`, `Moon`, `Mars`,
+`Mercury`, `Venus`; no name is Earth); mixed bodies are refused. The scale denominator
+means the same on every body. On another body a required DEM bundle alone opens, and
+the ground slot is the whole disc; on Earth a DEM still needs a vector bundle under it.
+
 See it: [relief over Hokkaido](https://dwg7.github.io/ecu/relief.html). The hatch and what
 a module may know: [documents/notes/interfaces.md](documents/notes/interfaces.md). The
 elevation modules: [documents/notes/elevation.md](documents/notes/elevation.md).
@@ -97,7 +102,7 @@ elevation modules: [documents/notes/elevation.md](documents/notes/elevation.md).
 
 ecu does few things, on purpose.
 
-- Input: `.equat` files, vector, MLT, authalic latitude, WGS84 or GRS80. Not the form with 12 PMTiles files, not MVT,
+- Input: `.equat` files, vector, MLT, authalic latitude, one body at a time. Not the form with 12 PMTiles files, not MVT,
   images or elevation, not geodetic bundles. It refuses those and says why. Elevation comes as a module the
   page's autoload table names for its kind; without that table, the core refuses it as a file to draw.
 - View: straight down, north up. No tilt, no rotation, no zoom levels, no Mercator. For tilted 3D,

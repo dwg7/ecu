@@ -178,6 +178,16 @@ Newest last. Each one says what and why.
     test/relief-scheduler.test.js. Prefetch baking still waits for visible work;
     only the grid fetch runs ahead.
 
+53. **One map, one body** (hfu, 2027-01-01). ecu is to draw other bodies in time,
+    the Moon first. A bundle names its ellipsoid; ecu holds the name-to-numbers table
+    in the core (a bundle carries the name only). Mixed bodies refuse at `open`, a lazy
+    bundle of another body is one error and is dropped, and an unknown name is refused
+    by name. The scale denominator does not change with the body. On Earth a DEM-only
+    map is still refused and the ground slot keeps its land stencil; on another body
+    a required DEM alone opens and the ground is the whole disc, because there is no
+    land to stencil by. Tint stops are injected by the page; ecu holds no body's
+    colours. Contract: notes/interfaces.md.
+
 ## Known limits
 
 - A name that is wider than the 64 px margin can come in at the edge of the screen when its cell does, and push out a name of lower rank.

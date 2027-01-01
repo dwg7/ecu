@@ -44,10 +44,11 @@ refuses("MVT", change({}, { 0x63: 1 }), /the tiles are MVT.*MLT only/);
 refuses("the geodetic latitude", change({ lat: "geodetic" }), /geodetic latitude.*authalic bundles only/);
 refuses("a bundle that does not name its latitude", change({ lat: undefined }), /geodetic latitude/);
 refuses("elevation", change({ kind: "raster-dem" }), /raster-dem.*vector bundles only/);
-refuses("the Moon", change({ ellipsoid: "MOON" }), /MOON/);
+refuses("an unknown ellipsoid", change({ ellipsoid: "PLUTO" }), /PLUTO.*not one ecu knows/);
 refuses("layers that are not yozora", SAMPLE, /AdmArea.*not in the yozora schema/);
 refuses("PMTiles", Buffer.concat([Buffer.from("PMTiles"), Buffer.alloc(200)]), /PMTiles file/);
 refuses("something else", Buffer.alloc(300), /not an \.equat file/);
+test("takes the Moon", async () => { put("moon.equat", change({ ellipsoid: "MOON", layers: ["zone", "transport"] })); const e = await Equat.open(base + "moon.equat"); assert.equal(e.body.key, "MOON"); });
 test("takes GRS80", async () => { put("grs.equat", change({ ellipsoid: "GRS80", layers: ["zone", "transport"] })); await Equat.open(base + "grs.equat"); });
 test("refuses the 12-file form", async () => {
 	for (const u of ["bundle/", "bundle/index.json", "face1.pmtiles?x=1"]) await assert.rejects(Equat.open(base + u), /12 PMTiles files/);
