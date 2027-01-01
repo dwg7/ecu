@@ -66,3 +66,15 @@ test("the needle goes from rest to full scale, and stops there", () => {
 	assert.deepEqual([turn(0), turn(100), turn(500)], [0, 180, 180]);
 	assert.ok(turn(20) > 110 && turn(20) < 125);
 });
+
+test("the horizon clamp's c stays under 1 at overzoom, at any latitude (56)", () => {
+	// u_r is the surface radius at the centre: length(u_core) - cam.high.
+	// body.a was past the surface at mid latitudes and sqrt(1-c*c) went NaN.
+	for (const lat of [0, 42.82663, 80, -42.82663]) for (const scale of [347, 650, 25000, 20000000]) {
+		const cam = camera({ scale, lon: 140.81147, lat }, 390, 700);
+		const d = Math.hypot(...cam.C), c = (d - cam.high) / d;
+		assert.ok(c < 1 && Number.isFinite(Math.sqrt(1 - c * c)), `${lat} 1:${scale} c=${c}`);
+	}
+	const cam = camera({ scale: 650, lon: 140.81147, lat: 42.82663 }, 390, 700);
+	assert.ok(cam.body.a / Math.hypot(...cam.C) > 1);   // the old u_r, for the record
+});
