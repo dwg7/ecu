@@ -51,6 +51,10 @@ try {
 	map = await Ecu.open(canvas, place ? [world.bundle, place.bundle] : [world.bundle],
 		{ center: start.center, scale: start.scale, ...fromHash(address.hash), style });
 	map.on("settle", () => history.replaceState(null, "", toHash(map.view)));
+	// Touch gestures are a module this page chooses (DECISIONS 55):
+	// loaded only where a coarse pointer exists, never awaited.
+	if (matchMedia("(any-pointer: coarse)").matches)
+		import("./ecu/gestures.js").then((m) => m.installGestures(canvas, map));
 	map.on("error", (e) => console.warn(e.message));
 	addEventListener("hashchange", () => {
 		const view = fromHash(location.hash);

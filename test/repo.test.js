@@ -21,7 +21,7 @@ test("what every map reads is at most 45 KB with gzip; the other modules do not 
 	const always = modules(new URL("ecu.js", src)), size = (f) => gzipSync(readFileSync(f), { level: 9 }).length;
 	const sizes = [...always].map((u) => [u.slice(src.href.length), size(new URL(u))]), sum = sizes.reduce((a, [, n]) => a + n, 0);
 	assert.deepEqual(files.filter((f) => !always.has(new URL(f, src).href)).sort(),
-		["dem.js", "hpxd.js", "redequal.js", "relief-draw.js", "relief-driver.js", "relief-elevation.js", "relief-face.js", "relief-grid.js",
+		["dem.js", "gestures.js", "hpxd.js", "redequal.js", "relief-draw.js", "relief-driver.js", "relief-elevation.js", "relief-face.js", "relief-grid.js",
 			"relief-order.js", "relief-scheduler.js", "relief-texture.js", "relief.js", "starlight.js",
 			"tint-texture.js", "tint.js", "vendor/mlt-fastpfor.js"]);   // what a page or a file asks for (41)
 	t.diagnostic(JSON.stringify({ sum, ...Object.fromEntries(sizes) }));
