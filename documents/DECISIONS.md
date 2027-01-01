@@ -169,7 +169,16 @@ Newest last. Each one says what and why.
     `open` nor the swap. Declared metadata/root lengths are capped (1 MiB / 64 MiB,
     real bundles ~1 KB / ~0.3 KB) before reading. Contract: notes/interfaces.md.
 
-52. **One map, one body** (hfu, 2027-01-01). ecu is to draw other bodies in time,
+52. **A queued job takes the latest standing** (2027-01-01). A relief margin tile
+    queued as prefetch and then panned into view kept its prefetch flag, so pending
+    stayed 0, the pump never started, and the neighbour cell never loaded (iPhone
+    report, Yotei 1:89,000: shown 4, wanted 5, pending 0, flat ground 61,921 px
+    headless). A kept queued job now takes the latest wanted/prefetch standing;
+    the reverse demotes it out of pending. Regression tests in
+    test/relief-scheduler.test.js. Prefetch baking still waits for visible work;
+    only the grid fetch runs ahead.
+
+53. **One map, one body** (hfu, 2027-01-01). ecu is to draw other bodies in time,
     the Moon first. A bundle names its ellipsoid; ecu holds the name-to-numbers table
     in the core (a bundle carries the name only). Mixed bodies refuse at `open`, a lazy
     bundle of another body is one error and is dropped, and an unknown name is refused
