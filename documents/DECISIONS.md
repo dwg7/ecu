@@ -204,6 +204,26 @@ Newest last. Each one says what and why.
     multi-face bundle; that check belongs with the first one (a national
     bundle, or a published Moon bundle).
 
+55. **Touch gestures are a module, as a hypothesis** (hfu, 2027-01-01). Double-tap,
+    tap-then-vertical-drag and two-finger tap live in `src/gestures.js`, a module a
+    page chooses (modules.md rule 2); the core does not import it and the 45 KB does
+    not grow. Loading is the page's policy (the README shows coarse-pointer dynamic
+    import; unconditional is also fine). The state machine is the shiribeshi page
+    layer, whose feel hfu confirmed on a phone; it intercepts only the second touch
+    of a tap sequence in the capture phase, so pan, glide and pinch stay the core's,
+    and it anchors through `map.view` / `map.go` with the map's body. This is not a
+    settlement: build it as a module, verify in real use, then judge returning it to
+    the core on evidence. What would flip it to the core: (a) capture interception
+    breaks when core input changes, or needs a core hook to stay correct; (b) the
+    load window is seen in use — a first double-tap missed before the module
+    arrives, on pages that load it lazily; (c) the install contract (`view` / `go`
+    / `body` meanings) constrains a core change we otherwise want; (d) every real
+    page loads it unconditionally, so the split buys nothing; (e) core headroom
+    after a diet holds it (about 1.2-1.5 KB gzip) without raising the cap. What
+    keeps it a module: none of the above observed, and desktop-only pages still pay
+    nothing. Judged when one of (a)-(d) is observed, or at the next core input
+    change, whichever comes first.
+
 ## Known limits
 
 - A name that is wider than the 64 px margin can come in at the edge of the screen when its cell does, and push out a name of lower rank.

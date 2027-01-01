@@ -89,6 +89,21 @@ const map = await Ecu.open(canvas, ["world.equat", { url: "https://…/hokkaido.
 </script>
 ```
 
+Touch gestures a phone map is expected to have — double-tap to zoom in, tap then drag up or down for
+one-finger zoom, two-finger tap to zoom out — are a module a page chooses, not part of the core.
+Whether and when to load it is the page's policy; the core never asks:
+
+```html
+<script type="module">
+if (matchMedia("(any-pointer: coarse)").matches)
+  import("./ecu/gestures.js").then((m) => m.installGestures(canvas, map));
+</script>
+```
+
+Drag pan and glide, pinch, wheel and dblclick are the core's, with or without it. `installGestures`
+returns `{ dispose, stats }`. This is a hypothesis, with the evidence that would move it into the
+core written in DECISIONS 55.
+
 A map draws one body. A bundle names its ellipsoid (`WGS84`, `GRS80`, `Moon`, `Mars`,
 `Mercury`, `Venus`; no name is Earth); mixed bodies are refused. The scale denominator
 means the same on every body. On another body a required DEM bundle alone opens, and
