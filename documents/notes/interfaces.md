@@ -56,6 +56,8 @@ and order are drawn first. Then each module draws once, with the land stencil st
 the stencil test is on, the stencil is not 0 on land, the viewport is the whole canvas,
 the colour mask is all true and blending is off. Then water is painted again, so
 lakes and rivers inside the land stay water, and lines, buildings and names follow.
+On another body there is no land to stencil by, so no stencil stands and the module
+draws on the whole disc; Earth keeps the stencil, land or no land (see Bodies).
 A module restores the GL state it changes. It is drawn once, not once per file or order,
 so nothing is blended twice and no finer ground paints over it.
 
@@ -136,6 +138,29 @@ is not a module, the hatch differs, `ready` rejects early) is one `error` event 
 first frame after it, `pending` 0, and the map settles without the module. No retry.
 `close()` during loading closes the module when it arrives and draws nothing.
 Two bundles of one kind get two stubs and two loaders; the page owns that choice.
+
+## Bodies
+
+A map draws one body. A bundle names its ellipsoid in its metadata (`WGS84`, `GRS80`,
+`Moon`, `Mars`, `Mercury`, `Venus`; no name is Earth), and ecu holds the table of
+numbers (`hpx.js`). The required bundles name the map's body: required bundles of two
+bodies refuse at `open`, and a lazy bundle that turns out to be another body is one
+`error` and is dropped. A name ecu does not know is refused with its name in the error.
+WGS84 and GRS80 are one body, Earth, drawn on WGS84 as before.
+
+The scale denominator is the same on every body: a metre is a metre, and 1:25,000
+means the same on the Moon. What changes is the order a scale asks for, because a
+smaller body's cells are smaller in metres at every order. `cam.body` carries the
+body to modules and the renderer.
+
+A map with no vector bundle is refused on Earth, as before. On another body a
+required module bundle alone (a Moon DEM, say) opens: there is no land to put under
+it, and the ground slot is the whole disc, above. A lazy bundle still never counts:
+it cannot name the body before its kind is known.
+
+Tint stops are the page's knowledge of its body: `relief({ tintStops })` takes
+`[[height, [r, g, b]], …]` and ecu only provides the port. Without stops, tint is
+the yotei palette with its water band, as before.
 
 ## Content
 
