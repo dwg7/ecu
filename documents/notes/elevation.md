@@ -22,7 +22,7 @@ Demo: `docs/relief.html`. Which bundles to read is the page's choice.
 | `hpxd.js` | Decodes hpxd tiles, versions 1 to 4. Bytes to heights, no GPU, no file format |
 | `dem.js` | Opens one `raster-dem` `.equat` file by HTTP Range and gives a driver: `tile(face, order, ix, iy)`, `stats()`, `attribution` |
 | `relief.js` | The module: order for the scale, scheduling, caches, baking, drawing in the ground slot |
-| `relief-grid.js`, `relief-order.js`, `relief-elevation.js`, `relief-driver.js` | Geometry (Jacobians, halo, radius), which order a scale asks for, the haloed elevation grid |
+| `relief-grid.js`, `relief-face.js`, `relief-order.js`, `relief-elevation.js`, `relief-driver.js` | Geometry (Jacobians, halo, radius, face edges), which order a scale asks for, the haloed elevation grid |
 | `relief-scheduler.js`, `relief-texture.js`, `redequal.js`, `tint.js`, `tint-texture.js`, `relief-draw.js` | Byte-bounded caches, baking a texture once per tile, the shading, the tint palette, drawing |
 
 The elevation side knows no GPU and returns a haloed grid. Textures are
@@ -68,8 +68,8 @@ order steps down and `capWarning` says so; coverage is kept.
 Slope and openness are computed in face space with the Jacobian of the
 face, so the openness radius is in metres at every latitude. The shear of
 HEALPix is corrected, not hidden: the effective resolution is an ellipse,
-the information is kept. Tiles on the face diagonal (about 41.8° authalic
-on face 1) carry two Jacobians, chosen per pixel.
+the information is kept. Tiles on a polar face diagonal (about 41.8°
+authalic on face 1) carry two Jacobians, chosen per pixel.
 
 Red Relief Image Map was devised by Tatsuro Chiba (Asia Air Survey).
 This is an independent implementation after the basic patents expired,
@@ -81,9 +81,15 @@ Hokkaido bundle metadata carries its data credits and notes that a
 Survey Act usage approval is being applied for; the demo shows that line
 as the bundle gives it.
 
-Face 1 only for now. Other faces are skipped and counted in
-`stats().skippedNonFace1`; the map does not crash. A missing neighbour is
-marked in the halo mask. Sea elevation is valid, about 0 m, not missing:
+All 12 faces. A tile on a face edge takes its halo across the edge:
+parallel edges (equatorial to polar) copy, because the sample lattice
+continues; rotated edges (polar to polar) and the corner block at a
+three-face vertex are resampled at the physical positions the shading
+model assumes, because there the lattice kinks and a copy invents
+slope. On a synthetic surface the seam is at interior level (max 1
+level of 255, mean 0.14 to 0.71, against 22 to 65 for a copy). A face
+the bundle does not hold is missing halo, marked in the mask; the map
+does not crash. A missing neighbour is marked in the halo mask. Sea elevation is valid, about 0 m, not missing:
 the land stencil keeps relief off the sea, and water is painted again
 after the ground slot so lakes stay water.
 

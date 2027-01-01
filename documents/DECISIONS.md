@@ -188,6 +188,22 @@ Newest last. Each one says what and why.
     land to stencil by. Tint stops are injected by the page; ecu holds no body's
     colours. Contract: notes/interfaces.md.
 
+54. **Relief crosses face edges** (2027-01-01). The face 1 limit is gone:
+    all 12 faces draw. Crossing an edge is a rotation in face coordinates,
+    never a reflection. Parallel edges (equatorial to polar) copy, because
+    the sample lattice continues physically. Rotated edges (polar to polar)
+    and the corner block at a three-face vertex resample at the physical
+    positions the shading model assumes, reckoned from the nearest
+    centre-tile pixel with its Jacobian; a copy there invents slope (seam
+    max 22 to 65 levels of 255 on a synthetic surface, resampled max 1,
+    interior max 1 to 2). The corner block's source tiles are fetched by
+    position, the pole included. A face the bundle does not hold is missing
+    halo in the mask, not a crash. The polar diagonal Jacobians cover all
+    polar faces. Interior tiles assemble byte for byte as before, and the
+    core does not grow: relief is a module. Not yet checked on a real
+    multi-face bundle; that check belongs with the first one (a national
+    bundle, or a published Moon bundle).
+
 ## Known limits
 
 - A name that is wider than the 64 px margin can come in at the edge of the screen when its cell does, and push out a name of lower rank.
